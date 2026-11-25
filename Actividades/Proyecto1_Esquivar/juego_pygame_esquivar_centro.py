@@ -137,7 +137,7 @@ class Juego:
             (160, 120, 255, 255),
         )
         self.fondo_img = safe_load(
-            os.path.join(base, "assets/game/fondo2.png"),
+            os.path.join(base, "assets/game/fondo_cuarto.jpg"),
             (self.w, self.h),
             (40, 40, 40, 255),
         )
