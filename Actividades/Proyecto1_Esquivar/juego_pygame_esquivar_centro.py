@@ -2,7 +2,7 @@ import os
 import csv
 import math
 import random
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -17,7 +17,7 @@ from sklearn.tree import DecisionTreeClassifier
 BASE_W, BASE_H = 1080, 720
 EXTRA_SCALE = 1.1
 
-N_PELOTAS = 2
+N_PELOTAS = 2  # 1, 2 o 3; también se cambia desde el menú con 1/2/3
 
 # Acción 0 = quieto, 1..8 = las 8 direcciones en sentido horario empezando arriba
 DIRS = [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
@@ -45,6 +45,11 @@ class Sample:
     ball2_vx: float
     ball2_vy: float
     ball2_dist: float
+    ball3_dx: float
+    ball3_dy: float
+    ball3_vx: float
+    ball3_vy: float
+    ball3_dist: float
     rojo_dx: float
     rojo_dy: float
     rojo_dist: float
@@ -97,6 +102,7 @@ class Juego:
         self.cols: List[str] = []
         self.modelo_entrenado = False
 
+        self.n_pelotas = N_PELOTAS
         self.golpes = 0
         self.invulnerable = 0
 
@@ -183,7 +189,7 @@ class Juego:
 
     def _crear_pelotas(self) -> None:
         self.pelotas: List[Pelota] = []
-        for i in range(N_PELOTAS):
+        for i in range(self.n_pelotas):
             x = random.choice([self.w * 0.15, self.w * 0.85]) + random.uniform(-40, 40)
             y = random.uniform(self.h * 0.1, self.h * 0.9)
             ang = random.uniform(0, 2 * math.pi)
@@ -211,15 +217,14 @@ class Juego:
 
         base = os.path.dirname(__file__)
         ruta = os.path.join(base, "datos_esquivar.csv")
-        columnas = list(asdict(self.datos[0]).keys())
+        columnas = columnas_entrada(self.n_pelotas) + ["move_dx", "move_dy", "accion"]
 
         try:
             with open(ruta, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 writer.writerow(columnas)
                 for s in self.datos:
-                    d = asdict(s)
-                    writer.writerow([d[c] for c in columnas])
+                    writer.writerow([getattr(s, c) for c in columnas])
         except Exception as e:
             return f"Error al guardar CSV: {e}"
 
@@ -276,11 +281,15 @@ class Juego:
         for p in self.pelotas:
             bx, by = p.rect.center
             b.append((bx - cx, by - cy, p.vx, p.vy, math.hypot(bx - cx, by - cy)))
+        # las pelotas que no existen quedan en 0 y no se usan como entrada
+        while len(b) < 3:
+            b.append((0.0, 0.0, 0.0, 0.0, 0.0))
         rdx, rdy = self.rojo_x - cx, self.rojo_y - cy
         return Sample(
             jugador_x=float(cx), jugador_y=float(cy),
             ball1_dx=b[0][0], ball1_dy=b[0][1], ball1_vx=b[0][2], ball1_vy=b[0][3], ball1_dist=b[0][4],
             ball2_dx=b[1][0], ball2_dy=b[1][1], ball2_vx=b[1][2], ball2_vy=b[1][3], ball2_dist=b[1][4],
+            ball3_dx=b[2][0], ball3_dy=b[2][1], ball3_vx=b[2][2], ball3_vy=b[2][3], ball3_dist=b[2][4],
             rojo_dx=rdx, rojo_dy=rdy, rojo_dist=math.hypot(rdx, rdy),
             move_dx=move_dx, move_dy=move_dy, accion=dirs_a_accion(move_dx, move_dy),
         )
@@ -289,7 +298,7 @@ class Juego:
         if len(self.datos) < 200:
             return False, "Necesitas más datos (>= 200). Juega en MANUAL."
         # las columnas de la respuesta no entran como entradas
-        self.cols = columnas_entrada(N_PELOTAS)
+        self.cols = columnas_entrada(self.n_pelotas)
         X = np.array([[getattr(s, c) for c in self.cols] for s in self.datos])
         y = np.array([s.accion for s in self.datos])
         if len(set(y)) < 2:
@@ -341,6 +350,7 @@ class Juego:
         opciones = [
             "M - Manual (reinicia dataset y borra modelo)",
             "A - Auto (usa el modelo elegido; sin modelo se queda quieto)",
+            "1 / 2 / 3 - Número de pelotas (borra dataset y modelo)",
             "R - Elegir modelo del auto (red / árbol)",
             "T - Entrenar modelo",
             "C - Exportar datos a CSV",
@@ -358,7 +368,7 @@ class Juego:
 
         y += int(8 * self.scale)
         estado = [
-            f"Memoria: {len(self.datos)} | Modelo: {'sí' if self.modelo_entrenado else 'no'} | Pelotas: {N_PELOTAS}",
+            f"Memoria: {len(self.datos)} | Modelo: {'sí' if self.modelo_entrenado else 'no'} | Pelotas: {self.n_pelotas}",
             f"Modelo en auto: {'Red neuronal (MLP)' if self.modelo_auto == 'mlp' else 'Árbol de decisión'}",
             f"Resolución: {self.w}x{self.h} | scale≈{self.scale:.2f}",
         ]
@@ -402,6 +412,12 @@ class Juego:
                     if e.key == pygame.K_t:
                         ok, info = self.entrenar_modelo()
                         msg = info if ok else f"Error: {info}"
+                    if e.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                        self.n_pelotas = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3}[e.key]
+                        self.datos.clear()
+                        self._reset_modelo()
+                        self._reset_estado_juego()
+                        msg = f"Ahora son {self.n_pelotas} pelota(s); dataset y modelo reiniciados."
                     if e.key == pygame.K_r:
                         self.modelo_auto = "arbol" if self.modelo_auto == "mlp" else "mlp"
                     if e.key == pygame.K_c:
