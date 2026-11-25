@@ -5,7 +5,12 @@ import random
 from dataclasses import dataclass, asdict
 from typing import List, Optional, Tuple
 
+import numpy as np
 import pygame
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 
 # Ventana base y factor de escala
@@ -48,6 +53,13 @@ class Sample:
     accion: int
 
 
+def columnas_entrada(n_pelotas: int) -> List[str]:
+    cols = ["jugador_x", "jugador_y"]
+    for i in range(1, n_pelotas + 1):
+        cols += [f"ball{i}_{c}" for c in ("dx", "dy", "vx", "vy", "dist")]
+    return cols + ["rojo_dx", "rojo_dy", "rojo_dist"]
+
+
 class Pelota:
     def __init__(self, rect: pygame.Rect, vx: float, vy: float) -> None:
         self.rect = rect
@@ -80,7 +92,9 @@ class Juego:
 
         # Datos / modelo
         self.datos: List[Sample] = []
-        self.modelo = None
+        self.modelos = {}
+        self.modelo_auto = "mlp"
+        self.cols: List[str] = []
         self.modelo_entrenado = False
 
         self.golpes = 0
@@ -186,7 +200,8 @@ class Juego:
         self.move_dx, self.move_dy = 0, 0
 
     def _reset_modelo(self) -> None:
-        self.modelo = None
+        self.modelos = {}
+        self.cols = []
         self.modelo_entrenado = False
 
     # ----------------- export -----------------
@@ -271,10 +286,51 @@ class Juego:
         )
 
     def entrenar_modelo(self) -> Tuple[bool, str]:
-        return False, "entrenar_modelo() sin implementar."
+        if len(self.datos) < 200:
+            return False, "Necesitas más datos (>= 200). Juega en MANUAL."
+        # las columnas de la respuesta no entran como entradas
+        self.cols = columnas_entrada(N_PELOTAS)
+        X = np.array([[getattr(s, c) for c in self.cols] for s in self.datos])
+        y = np.array([s.accion for s in self.datos])
+        if len(set(y)) < 2:
+            return False, "Solo hay una acción en los datos. Muévete más en MANUAL."
+        # estratifico solo si cada clase tiene al menos 2 muestras
+        _, cuentas = np.unique(y, return_counts=True)
+        estrat = y if cuentas.min() >= 2 else None
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42, stratify=estrat
+        )
+
+        scaler = StandardScaler()
+        mlp = MLPClassifier(
+            hidden_layer_sizes=(32, 16),
+            activation="relu",
+            solver="adam",
+            max_iter=500,
+            random_state=42,
+        )
+        mlp.fit(scaler.fit_transform(X_train), y_train)
+        acc_mlp = mlp.score(scaler.transform(X_test), y_test)
+
+        arbol = DecisionTreeClassifier(max_depth=12, random_state=42)
+        arbol.fit(X_train, y_train)
+        acc_arbol = arbol.score(X_test, y_test)
+
+        self.modelos = {"mlp": (scaler, mlp), "arbol": (None, arbol)}
+        self.modelo_entrenado = True
+        return True, (f"MLP: exactitud test = {acc_mlp:.3f}\n"
+                      f"Árbol: exactitud test = {acc_arbol:.3f}")
 
     def decision_auto(self) -> Tuple[int, int]:
-        return 0, 0
+        if not self.modelo_entrenado:
+            return 0, 0
+        # armo las entradas igual que al entrenar, mismo orden de columnas
+        s = self.construir_sample(0, 0)
+        X = np.array([[getattr(s, c) for c in self.cols]])
+        scaler, modelo = self.modelos[self.modelo_auto]
+        if scaler is not None:
+            X = scaler.transform(X)
+        return accion_a_dirs(int(modelo.predict(X)[0]))
 
     # ----------------- menú -----------------
     def _dibujar_menu(self, msg: str = "") -> None:
@@ -284,7 +340,8 @@ class Juego:
 
         opciones = [
             "M - Manual (reinicia dataset y borra modelo)",
-            "A - Auto (usa el modelo; sin modelo se queda quieto)",
+            "A - Auto (usa el modelo elegido; sin modelo se queda quieto)",
+            "R - Elegir modelo del auto (red / árbol)",
             "T - Entrenar modelo",
             "C - Exportar datos a CSV",
             "F - Fullscreen (toggle)",
@@ -302,6 +359,7 @@ class Juego:
         y += int(8 * self.scale)
         estado = [
             f"Memoria: {len(self.datos)} | Modelo: {'sí' if self.modelo_entrenado else 'no'} | Pelotas: {N_PELOTAS}",
+            f"Modelo en auto: {'Red neuronal (MLP)' if self.modelo_auto == 'mlp' else 'Árbol de decisión'}",
             f"Resolución: {self.w}x{self.h} | scale≈{self.scale:.2f}",
         ]
         for line in estado:
@@ -344,6 +402,8 @@ class Juego:
                     if e.key == pygame.K_t:
                         ok, info = self.entrenar_modelo()
                         msg = info if ok else f"Error: {info}"
+                    if e.key == pygame.K_r:
+                        self.modelo_auto = "arbol" if self.modelo_auto == "mlp" else "mlp"
                     if e.key == pygame.K_c:
                         msg = self.exportar_datos_csv()
                     if e.key == pygame.K_f:
@@ -376,7 +436,7 @@ class Juego:
             self.pantalla.blit(self.pelota_img, (p.rect.x, p.rect.y))
         pygame.draw.circle(self.pantalla, self.ROJO, (int(self.rojo_x), int(self.rojo_y)), self.rojo_radio)
 
-        modo = "AUTO" if self.modo_auto else "MANUAL"
+        modo = f"AUTO-{self.modelo_auto.upper()}" if self.modo_auto else "MANUAL"
         txt = self.fuente_chica.render(f"{modo} | golpes={self.golpes}", True, self.AMARILLO)
         self.pantalla.blit(txt, (10, 10))
 
