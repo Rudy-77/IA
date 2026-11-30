@@ -1,6 +1,6 @@
 # Proyecto 1: esquivar con árbol de decisión y red neuronal
 
-Juego en pygame donde el muñeco empieza en el centro y esquiva de 1 a 3 pelotas que rebotan y un círculo rojo que lo persigue. Cada golpe lo regresa al centro y suma a `golpes=`.
+Juego en pygame donde el muñeco empieza en el centro y esquiva 3 pelotas que rebotan y un círculo rojo que lo persigue. Cada golpe lo regresa al centro y suma a `golpes=`.
 
 ## Cómo correrlo
 
@@ -9,7 +9,7 @@ pip install -r requirements.txt pandas
 python juego_pygame_esquivar_centro.py
 ```
 
-1. En el menú, `1`/`2`/`3` elige el número de pelotas y `M` empieza el modo manual (flechas o WASD). Juega varios minutos esquivando bien; cada frame se guarda con la acción que tomaste.
+1. En el menú, `M` empieza el modo manual (flechas o WASD). Juega varios minutos esquivando bien; cada frame se guarda con la acción que tomaste y los datos se acumulan entre partidas. `D` reinicia el dataset.
 2. `ESC` regresa al menú. `C` exporta el dataset a `datos_esquivar.csv`, `T` entrena los dos modelos y muestra la exactitud de cada uno.
 3. `R` elige qué modelo usa el modo automático (red o árbol) y `A` lo ejecuta.
 

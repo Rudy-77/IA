@@ -17,7 +17,7 @@ from sklearn.tree import DecisionTreeClassifier
 BASE_W, BASE_H = 1080, 720
 EXTRA_SCALE = 1.1
 
-N_PELOTAS = 2  # 1, 2 o 3; también se cambia desde el menú con 1/2/3
+N_PELOTAS = 3
 
 # Acción 0 = quieto, 1..8 = las 8 direcciones en sentido horario empezando arriba
 DIRS = [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
@@ -325,10 +325,19 @@ class Juego:
         arbol.fit(X_train, y_train)
         acc_arbol = arbol.score(X_test, y_test)
 
+        # frames seguidos son casi iguales, así que también pruebo con el último 20 % sin mezclar
+        k = int(len(y) * 0.8)
+        sc_b = StandardScaler().fit(X[:k])
+        mlp_b = MLPClassifier(hidden_layer_sizes=(32, 16), max_iter=500, random_state=42)
+        mlp_b.fit(sc_b.transform(X[:k]), y[:k])
+        arbol_b = DecisionTreeClassifier(max_depth=12, random_state=42).fit(X[:k], y[:k])
+        bl_mlp = mlp_b.score(sc_b.transform(X[k:]), y[k:])
+        bl_arbol = arbol_b.score(X[k:], y[k:])
+
         self.modelos = {"mlp": (scaler, mlp), "arbol": (None, arbol)}
         self.modelo_entrenado = True
-        return True, (f"MLP: exactitud test = {acc_mlp:.3f}\n"
-                      f"Árbol: exactitud test = {acc_arbol:.3f}")
+        return True, (f"MLP: exactitud test = {acc_mlp:.3f} (en bloques {bl_mlp:.3f})\n"
+                      f"Árbol: exactitud test = {acc_arbol:.3f} (en bloques {bl_arbol:.3f})")
 
     def decision_auto(self) -> Tuple[int, int]:
         if not self.modelo_entrenado:
@@ -348,9 +357,9 @@ class Juego:
         self.pantalla.blit(titulo, (self.w // 2 - titulo.get_width() // 2, int(60 * self.scale)))
 
         opciones = [
-            "M - Manual (reinicia dataset y borra modelo)",
+            "M - Manual (agrega datos al dataset)",
             "A - Auto (usa el modelo elegido; sin modelo se queda quieto)",
-            "1 / 2 / 3 - Número de pelotas (borra dataset y modelo)",
+            "D - Reiniciar dataset (borra datos y modelo)",
             "R - Elegir modelo del auto (red / árbol)",
             "T - Entrenar modelo",
             "C - Exportar datos a CSV",
@@ -395,9 +404,8 @@ class Juego:
                     break
                 if e.type == pygame.KEYDOWN:
                     if e.key == pygame.K_m:
+                        # M ya no borra los datos: se acumulan entre partidas
                         self.modo_auto = False
-                        self.datos.clear()
-                        self._reset_modelo()
                         self._reset_estado_juego()
                         esperando = False
                         break
@@ -412,12 +420,10 @@ class Juego:
                     if e.key == pygame.K_t:
                         ok, info = self.entrenar_modelo()
                         msg = info if ok else f"Error: {info}"
-                    if e.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                        self.n_pelotas = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3}[e.key]
+                    if e.key == pygame.K_d:
                         self.datos.clear()
                         self._reset_modelo()
-                        self._reset_estado_juego()
-                        msg = f"Ahora son {self.n_pelotas} pelota(s); dataset y modelo reiniciados."
+                        msg = "Dataset y modelo reiniciados."
                     if e.key == pygame.K_r:
                         self.modelo_auto = "arbol" if self.modelo_auto == "mlp" else "mlp"
                     if e.key == pygame.K_c:
