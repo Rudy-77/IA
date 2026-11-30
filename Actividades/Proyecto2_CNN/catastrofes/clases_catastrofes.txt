@@ -1,0 +1,5 @@
+incendio
+inundacion
+terremoto
+tornado
+tsunami
