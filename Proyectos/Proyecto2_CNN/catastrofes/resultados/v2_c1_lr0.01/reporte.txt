@@ -1,0 +1,15 @@
+v2_c1_lr0.01: epocas=20 conv=1 batch=64 lr=0.01 dropout_conv=0.5
+train=32079 valid=7960 test=9961
+test accuracy=0.4790 test loss=1.2840 tiempo=22s params=158789
+
+              precision    recall  f1-score   support
+
+    incendio      0.523     0.567     0.544      1998
+  inundacion      0.402     0.510     0.450      1989
+   terremoto      0.428     0.327     0.371      2000
+     tornado      0.581     0.508     0.542      1976
+     tsunami      0.478     0.484     0.481      1998
+
+    accuracy                          0.479      9961
+   macro avg      0.483     0.479     0.478      9961
+weighted avg      0.482     0.479     0.477      9961
