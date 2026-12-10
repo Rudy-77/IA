@@ -20,7 +20,7 @@ EXTRA_SCALE = 1.1
 
 N_PELOTAS = 2
 CAPAS_RED = (32, 32)  # la que mejor salió al comparar configuraciones con comparar.py --capas
-ALPHA = 1e-4  # con alpha grande (1 o 5) la red se quedaba quieta casi todo el tiempo
+ALPHA = 5  # con alpha grande (1 o 5) la red se quedaba quieta casi todo el tiempo
 
 # Acción 0 = quieto, 1..8 = las 8 direcciones en sentido horario empezando arriba
 DIRS = [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
@@ -190,11 +190,15 @@ class Juego:
 
     def _crear_pelotas(self) -> None:
         self.pelotas: List[Pelota] = []
+        # el azar de los rebotes va aparte para no mover el del rojo entre partidas
+        self.rng_pelotas = random.Random(random.random())
+        cx, cy = self.jugador.center
         for i in range(self.n_pelotas):
             x = random.choice([self.w * 0.15, self.w * 0.85]) + random.uniform(-40, 40)
             y = random.uniform(self.h * 0.1, self.h * 0.9)
-            ang = random.uniform(0, 2 * math.pi)
-            vel = random.uniform(4, 7) * self.scale
+            # salen apuntando hacia el jugador con algo de desvío
+            ang = math.atan2(cy - y, cx - x) + random.uniform(-0.5, 0.5)
+            vel = random.uniform(5, 8.5) * self.scale
             rect = pygame.Rect(int(x), int(y), self.ball_size[0], self.ball_size[1])
             self.pelotas.append(Pelota(rect, vel * math.cos(ang), vel * math.sin(ang)))
 
@@ -262,6 +266,12 @@ class Juego:
         self.jy = min(max(0.0, self.jy + dy * paso), self.h - self.jugador.height)
         self.jugador.x, self.jugador.y = int(self.jx), int(self.jy)
 
+    def _desviar(self, p: Pelota) -> None:
+        # en cada rebote giro un poco la velocidad para que no sea predecible
+        a = self.rng_pelotas.uniform(-0.35, 0.35)
+        c, sn = math.cos(a), math.sin(a)
+        p.vx, p.vy = p.vx * c - p.vy * sn, p.vx * sn + p.vy * c
+
     def mover_pelotas(self) -> None:
         for p in self.pelotas:
             p.x += p.vx
@@ -269,9 +279,13 @@ class Juego:
             if p.x <= 0 or p.x >= self.w - p.rect.width:
                 p.vx = -p.vx
                 p.x = min(max(0.0, p.x), self.w - p.rect.width)
+                self._desviar(p)
+                p.vx = abs(p.vx) if p.x <= 0 else -abs(p.vx)
             if p.y <= 0 or p.y >= self.h - p.rect.height:
                 p.vy = -p.vy
                 p.y = min(max(0.0, p.y), self.h - p.rect.height)
+                self._desviar(p)
+                p.vy = abs(p.vy) if p.y <= 0 else -abs(p.vy)
             p.rect.x, p.rect.y = int(p.x), int(p.y)
 
     def mover_rojo(self) -> None:
