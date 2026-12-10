@@ -7,6 +7,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 import pygame
+from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
@@ -17,7 +18,9 @@ from sklearn.tree import DecisionTreeClassifier
 BASE_W, BASE_H = 1080, 720
 EXTRA_SCALE = 1.1
 
-N_PELOTAS = 3
+N_PELOTAS = 2
+CAPAS_RED = (32, 32)  # la que mejor salió al comparar configuraciones con comparar.py --capas
+ALPHA = 1e-4  # con alpha grande (1 o 5) la red se quedaba quieta casi todo el tiempo
 
 # Acción 0 = quieto, 1..8 = las 8 direcciones en sentido horario empezando arriba
 DIRS = [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
@@ -33,36 +36,30 @@ def dirs_a_accion(dx: int, dy: int) -> int:
 
 @dataclass
 class Sample:
-    jugador_x: float
-    jugador_y: float
     ball1_dx: float
     ball1_dy: float
     ball1_vx: float
     ball1_vy: float
-    ball1_dist: float
     ball2_dx: float
     ball2_dy: float
     ball2_vx: float
     ball2_vy: float
-    ball2_dist: float
-    ball3_dx: float
-    ball3_dy: float
-    ball3_vx: float
-    ball3_vy: float
-    ball3_dist: float
     rojo_dx: float
     rojo_dy: float
-    rojo_dist: float
+    jugador_x: float
+    jugador_y: float
     move_dx: int
     move_dy: int
     accion: int
 
 
-def columnas_entrada(n_pelotas: int) -> List[str]:
-    cols = ["jugador_x", "jugador_y"]
-    for i in range(1, n_pelotas + 1):
-        cols += [f"ball{i}_{c}" for c in ("dx", "dy", "vx", "vy", "dist")]
-    return cols + ["rojo_dx", "rojo_dy", "rojo_dist"]
+# 12 entradas: 4 por pelota, 2 del rojo y la posición del jugador
+ENTRADAS = [
+    "ball1_dx", "ball1_dy", "ball1_vx", "ball1_vy",
+    "ball2_dx", "ball2_dy", "ball2_vx", "ball2_vy",
+    "rojo_dx", "rojo_dy", "jugador_x", "jugador_y",
+]
+COLUMNAS_CSV = ENTRADAS + ["move_dx", "move_dy", "accion"]
 
 
 class Pelota:
@@ -104,6 +101,7 @@ class Juego:
 
         self.n_pelotas = N_PELOTAS
         self.golpes = 0
+        self.frames_auto = 0
         self.invulnerable = 0
 
         self.w, self.h = start_w, start_h
@@ -182,10 +180,13 @@ class Juego:
         self.jx, self.jy = float(self.jugador.x), float(self.jugador.y)
 
     def _reset_rojo(self) -> None:
-        # pongo al rojo en la esquina más lejana al jugador
-        esquinas = [(40, 40), (self.w - 40, 40), (40, self.h - 40), (self.w - 40, self.h - 40)]
+        # pongo al rojo en un ángulo aleatorio alrededor del jugador
         cx, cy = self.jugador.center
-        self.rojo_x, self.rojo_y = max(esquinas, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
+        ang = random.uniform(0, 2 * math.pi)
+        dist = min(self.w, self.h) * 0.35
+        r = self.rojo_radio
+        self.rojo_x = min(max(cx + dist * math.cos(ang), r), self.w - r)
+        self.rojo_y = min(max(cy + dist * math.sin(ang), r), self.h - r)
 
     def _crear_pelotas(self) -> None:
         self.pelotas: List[Pelota] = []
@@ -217,7 +218,7 @@ class Juego:
 
         base = os.path.dirname(__file__)
         ruta = os.path.join(base, "datos_esquivar.csv")
-        columnas = columnas_entrada(self.n_pelotas) + ["move_dx", "move_dy", "accion"]
+        columnas = COLUMNAS_CSV
 
         try:
             with open(ruta, "w", newline="", encoding="utf-8") as f:
@@ -229,6 +230,27 @@ class Juego:
             return f"Error al guardar CSV: {e}"
 
         return f"CSV guardado en datos_esquivar.csv ({len(self.datos)} filas)."
+
+    def cargar_datos_csv(self) -> str:
+        ruta = os.path.join(os.path.dirname(__file__), "datos_esquivar.csv")
+        if not os.path.exists(ruta):
+            return "No existe datos_esquivar.csv. Guarda uno con C primero."
+        try:
+            with open(ruta, newline="", encoding="utf-8") as f:
+                lector = csv.DictReader(f)
+                # si el CSV es de otra versión del juego no lo cargo
+                if lector.fieldnames != COLUMNAS_CSV:
+                    return "El CSV no tiene las 12 entradas de esta versión."
+                datos = [
+                    Sample(**{k: (int(float(v)) if k in ("move_dx", "move_dy", "accion") else float(v))
+                              for k, v in fila.items()})
+                    for fila in lector
+                ]
+        except (OSError, ValueError) as e:
+            return f"No se pudo leer el CSV: {e}"
+        self.datos = datos
+        self._reset_modelo()
+        return f"Cargado datos_esquivar.csv ({len(datos)} filas). Pulsa T para entrenar."
 
     # ----------------- movimiento -----------------
     def mover_jugador(self, dx: int, dy: int) -> None:
@@ -278,19 +300,16 @@ class Juego:
     def construir_sample(self, move_dx: int, move_dy: int) -> Sample:
         cx, cy = self.jugador.center
         b = []
-        for p in self.pelotas:
+        for p in self.pelotas[:2]:
             bx, by = p.rect.center
-            b.append((bx - cx, by - cy, p.vx, p.vy, math.hypot(bx - cx, by - cy)))
-        # las pelotas que no existen quedan en 0 y no se usan como entrada
-        while len(b) < 3:
-            b.append((0.0, 0.0, 0.0, 0.0, 0.0))
-        rdx, rdy = self.rojo_x - cx, self.rojo_y - cy
+            b.append((float(bx - cx), float(by - cy), p.vx, p.vy))
+        while len(b) < 2:
+            b.append((0.0, 0.0, 0.0, 0.0))
         return Sample(
+            ball1_dx=b[0][0], ball1_dy=b[0][1], ball1_vx=b[0][2], ball1_vy=b[0][3],
+            ball2_dx=b[1][0], ball2_dy=b[1][1], ball2_vx=b[1][2], ball2_vy=b[1][3],
+            rojo_dx=self.rojo_x - cx, rojo_dy=self.rojo_y - cy,
             jugador_x=float(cx), jugador_y=float(cy),
-            ball1_dx=b[0][0], ball1_dy=b[0][1], ball1_vx=b[0][2], ball1_vy=b[0][3], ball1_dist=b[0][4],
-            ball2_dx=b[1][0], ball2_dy=b[1][1], ball2_vx=b[1][2], ball2_vy=b[1][3], ball2_dist=b[1][4],
-            ball3_dx=b[2][0], ball3_dy=b[2][1], ball3_vx=b[2][2], ball3_vy=b[2][3], ball3_dist=b[2][4],
-            rojo_dx=rdx, rojo_dy=rdy, rojo_dist=math.hypot(rdx, rdy),
             move_dx=move_dx, move_dy=move_dy, accion=dirs_a_accion(move_dx, move_dy),
         )
 
@@ -298,7 +317,7 @@ class Juego:
         if len(self.datos) < 200:
             return False, "Necesitas más datos (>= 200). Juega en MANUAL."
         # las columnas de la respuesta no entran como entradas
-        self.cols = columnas_entrada(self.n_pelotas)
+        self.cols = list(ENTRADAS)
         X = np.array([[getattr(s, c) for c in self.cols] for s in self.datos])
         y = np.array([s.accion for s in self.datos])
         if len(set(y)) < 2:
@@ -312,25 +331,33 @@ class Juego:
 
         scaler = StandardScaler()
         mlp = MLPClassifier(
-            hidden_layer_sizes=(32, 16),
+            hidden_layer_sizes=CAPAS_RED,
             activation="relu",
             solver="adam",
+            alpha=ALPHA,
             max_iter=500,
             random_state=42,
         )
         mlp.fit(scaler.fit_transform(X_train), y_train)
         acc_mlp = mlp.score(scaler.transform(X_test), y_test)
 
-        arbol = DecisionTreeClassifier(max_depth=12, random_state=42)
+        arbol = DecisionTreeClassifier(criterion="gini", max_depth=12, random_state=42)
         arbol.fit(X_train, y_train)
         acc_arbol = arbol.score(X_test, y_test)
+
+        # reporte por acción en consola para ver qué clases sí aprende cada modelo
+        for nombre, pred in (("Red neuronal", mlp.predict(scaler.transform(X_test))),
+                             ("Árbol", arbol.predict(X_test))):
+            print(f"\n=== {nombre} ===")
+            print(classification_report(y_test, pred, zero_division=0))
+            print("Matriz de confusión:\n", confusion_matrix(y_test, pred, labels=list(range(9))))
 
         # frames seguidos son casi iguales, así que también pruebo con el último 20 % sin mezclar
         k = int(len(y) * 0.8)
         sc_b = StandardScaler().fit(X[:k])
-        mlp_b = MLPClassifier(hidden_layer_sizes=(32, 16), max_iter=500, random_state=42)
+        mlp_b = MLPClassifier(hidden_layer_sizes=CAPAS_RED, alpha=ALPHA, max_iter=500, random_state=42)
         mlp_b.fit(sc_b.transform(X[:k]), y[:k])
-        arbol_b = DecisionTreeClassifier(max_depth=12, random_state=42).fit(X[:k], y[:k])
+        arbol_b = DecisionTreeClassifier(criterion="gini", max_depth=12, random_state=42).fit(X[:k], y[:k])
         bl_mlp = mlp_b.score(sc_b.transform(X[k:]), y[k:])
         bl_arbol = arbol_b.score(X[k:], y[k:])
 
@@ -357,9 +384,8 @@ class Juego:
         self.pantalla.blit(titulo, (self.w // 2 - titulo.get_width() // 2, int(60 * self.scale)))
 
         opciones = [
-            "M - Manual (agrega datos al dataset)",
+            "M - Manual (empieza un dataset nuevo)",
             "A - Auto (usa el modelo elegido; sin modelo se queda quieto)",
-            "D - Reiniciar dataset (borra datos y modelo)",
             "R - Elegir modelo del auto (red / árbol)",
             "T - Entrenar modelo",
             "C - Exportar datos a CSV",
@@ -404,7 +430,9 @@ class Juego:
                     break
                 if e.type == pygame.KEYDOWN:
                     if e.key == pygame.K_m:
-                        # M ya no borra los datos: se acumulan entre partidas
+                        # cada partida manual empieza con el dataset vacío
+                        self.datos.clear()
+                        self._reset_modelo()
                         self.modo_auto = False
                         self._reset_estado_juego()
                         esperando = False
@@ -414,16 +442,13 @@ class Juego:
                             msg = "Primero entrena el modelo (T) en esta sesión."
                         else:
                             self.modo_auto = True
+                            self.frames_auto = 0
                             self._reset_estado_juego()
                             esperando = False
                             break
                     if e.key == pygame.K_t:
                         ok, info = self.entrenar_modelo()
                         msg = info if ok else f"Error: {info}"
-                    if e.key == pygame.K_d:
-                        self.datos.clear()
-                        self._reset_modelo()
-                        msg = "Dataset y modelo reiniciados."
                     if e.key == pygame.K_r:
                         self.modelo_auto = "arbol" if self.modelo_auto == "mlp" else "mlp"
                     if e.key == pygame.K_c:
@@ -459,7 +484,8 @@ class Juego:
         pygame.draw.circle(self.pantalla, self.ROJO, (int(self.rojo_x), int(self.rojo_y)), self.rojo_radio)
 
         modo = f"AUTO-{self.modelo_auto.upper()}" if self.modo_auto else "MANUAL"
-        txt = self.fuente_chica.render(f"{modo} | golpes={self.golpes}", True, self.AMARILLO)
+        frames = self.frames_auto if self.modo_auto else len(self.datos)
+        txt = self.fuente_chica.render(f"{modo} | frames={frames} | golpes={self.golpes}", True, self.AMARILLO)
         self.pantalla.blit(txt, (10, 10))
 
     def loop(self) -> None:
@@ -483,6 +509,7 @@ class Juego:
                 break
 
             if self.modo_auto:
+                self.frames_auto += 1
                 self.move_dx, self.move_dy = self.decision_auto()
             else:
                 self.move_dx, self.move_dy = self._leer_teclas()
