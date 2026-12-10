@@ -2,18 +2,22 @@
 
 Uso (desde la carpeta caras):
     python entrenar_caras.py --name lr1e-3_c1 --lr 1e-3 --conv 1
+    python entrenar_caras.py --name c2_lr0.1_prep --lr 0.1 --conv 2 --prep
     python entrenar_caras.py --name final --lr 1e-2 --conv 2 --guardar
 
 Guardo en resultados/<name>/ las curvas, la matriz de confusión, el
 classification_report y el modelo, y agrego una fila a resultados/resumen.csv.
-Con --guardar también dejo modelo_caras.keras y clases_caras.txt para el
-tiempo real.
+Con --prep recorto orillas y ecualizo cada rostro con comun.preparar_cara.
+Con --guardar también dejo modelo_caras.keras, modelo_caras.json (si usa prep)
+y clases_caras.txt para el tiempo real.
 """
 import argparse
 import csv
+import json
 import os
 import re
 import shutil
+import sys
 import time
 
 import cv2
@@ -24,6 +28,9 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.metrics import classification_report, confusion_matrix, ConfusionMatrixDisplay
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from comun import preparar_cara
+
 p = argparse.ArgumentParser()
 p.add_argument("--name", required=True)
 p.add_argument("--epochs", type=int, default=20)
@@ -32,6 +39,7 @@ p.add_argument("--batch", type=int, default=64)
 p.add_argument("--lr", type=float, default=1e-3)
 p.add_argument("--seed", type=int, default=42)
 p.add_argument("--guardar", action="store_true")
+p.add_argument("--prep", action="store_true", help="recorto orillas y ecualizo (comun.preparar_cara)")
 a = p.parse_args()
 
 import tensorflow as tf
@@ -68,7 +76,7 @@ for idx, persona in enumerate(personas):
             if re.search(r"\.(jpg|jpeg|png|bmp|tiff)$", f, re.I):
                 im = cv2.imread(os.path.join(d, f), cv2.IMREAD_GRAYSCALE)
                 if im is not None and im.shape == (TAM, TAM):
-                    images.append(im)
+                    images.append(preparar_cara(im) if a.prep else im)
                     labels.append(idx)
                     grupos.append(f"{persona}/{grupo(f)}")
     print("leído", persona, labels.count(idx))
@@ -119,6 +127,9 @@ train = model.fit(train_X, train_label, batch_size=batch_size, epochs=epochs, ve
                   validation_data=(valid_X, valid_label))
 seg = time.time() - t0
 model.save(os.path.join(OUT, "modelo.keras"))
+# Dejo junto al modelo si usa prep, así el tiempo real lo sabe solo.
+with open(os.path.join(OUT, "config.json"), "w") as f:
+    json.dump({"prep": a.prep, "clases": personas}, f, indent=2)
 
 test_loss, test_acc = model.evaluate(test_X, test_Y_one_hot, verbose=0)
 pred = np.argmax(model.predict(test_X, verbose=0), axis=1)
@@ -126,7 +137,7 @@ rep = classification_report(test_Y, pred, target_names=personas, digits=3)
 rep_d = classification_report(test_Y, pred, target_names=personas, output_dict=True)
 print(rep)
 with open(os.path.join(OUT, "reporte.txt"), "w") as f:
-    f.write(f"{a.name}: epocas={epochs} conv={a.conv} batch={batch_size} lr={INIT_LR}\n")
+    f.write(f"{a.name}: epocas={epochs} conv={a.conv} batch={batch_size} lr={INIT_LR} prep={a.prep}\n")
     f.write(f"train={len(train_X)} valid={len(valid_X)} test={len(test_X)}\n")
     f.write(f"test accuracy={test_acc:.4f} test loss={test_loss:.4f} "
             f"tiempo={seg:.0f}s params={model.count_params()}\n\n")
@@ -140,7 +151,7 @@ ax[0].set_title("Training and validation accuracy"); ax[0].legend()
 ax[1].plot(h["loss"], "bo", label="Training loss")
 ax[1].plot(h["val_loss"], "b", label="Validation loss")
 ax[1].set_title("Training and validation loss"); ax[1].legend()
-fig.suptitle(f"{a.name}: lr={INIT_LR}, {a.conv} capa(s) conv, test acc={test_acc:.3f}")
+fig.suptitle(f"{a.name}: lr={INIT_LR}, {a.conv} capa(s) conv, prep={a.prep}, test acc={test_acc:.3f}")
 fig.tight_layout(); fig.savefig(os.path.join(OUT, "curvas.png"), dpi=110); plt.close(fig)
 
 fig, ax = plt.subplots(figsize=(7, 6))
@@ -150,17 +161,27 @@ ax.set_title("Matriz de confusión (filas = real)")
 fig.tight_layout(); fig.savefig(os.path.join(OUT, "matriz_confusion.png"), dpi=110); plt.close(fig)
 
 resumen = os.path.join(BASE, "resultados", "resumen.csv")
-nuevo = not os.path.exists(resumen)
+COLUMNAS = ["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
+            "test_acc", "test_loss", "macro_f1", "segundos", "prep"]
+if os.path.exists(resumen):
+    # Si el resumen es de antes de la columna prep, solo extiendo el encabezado.
+    with open(resumen) as f:
+        filas = list(csv.reader(f))
+    if filas and filas[0] != COLUMNAS:
+        filas[0] = COLUMNAS
+        with open(resumen, "w", newline="") as f:
+            csv.writer(f).writerows(filas)
 with open(resumen, "a", newline="") as f:
     w = csv.writer(f)
-    if nuevo:
-        w.writerow(["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
-                    "test_acc", "test_loss", "macro_f1", "segundos"])
+    if os.path.getsize(resumen) == 0:
+        w.writerow(COLUMNAS)
     w.writerow([a.name, INIT_LR, a.conv, epochs, model.count_params(), f"{h['val_accuracy'][-1]:.4f}",
-                f"{test_acc:.4f}", f"{test_loss:.4f}", f"{rep_d['macro avg']['f1-score']:.4f}", f"{seg:.0f}"])
+                f"{test_acc:.4f}", f"{test_loss:.4f}", f"{rep_d['macro avg']['f1-score']:.4f}", f"{seg:.0f}",
+                int(a.prep)])
 
 if a.guardar:
     shutil.copy(os.path.join(OUT, "modelo.keras"), os.path.join(BASE, "modelo_caras.keras"))
+    shutil.copy(os.path.join(OUT, "config.json"), os.path.join(BASE, "modelo_caras.json"))
     with open(os.path.join(BASE, "clases_caras.txt"), "w") as f:
         f.write("\n".join(personas) + "\n")
 print(f"\nListo. Resultados en {OUT} | test accuracy: {test_acc:.4f}")

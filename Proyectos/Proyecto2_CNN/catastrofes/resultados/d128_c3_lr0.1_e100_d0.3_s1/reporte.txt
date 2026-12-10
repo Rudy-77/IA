@@ -1,0 +1,15 @@
+d128_c3_lr0.1_e100_d0.3_s1: epocas=100 conv=3 batch=64 lr=0.1 dropout_conv=0.3 dense=128 seed=1
+train=32079 valid=7960 test=9961
+test accuracy=0.4836 test loss=2.1140 tiempo=381s params=290629
+
+              precision    recall  f1-score   support
+
+    incendio      0.614     0.559     0.585      1998
+  inundacion      0.403     0.419     0.411      1989
+   terremoto      0.449     0.359     0.399      2000
+     tornado      0.537     0.638     0.583      1976
+     tsunami      0.418     0.445     0.431      1998
+
+    accuracy                          0.484      9961
+   macro avg      0.484     0.484     0.482      9961
+weighted avg      0.484     0.484     0.482      9961

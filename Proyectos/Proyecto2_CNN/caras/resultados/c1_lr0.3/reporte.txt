@@ -1,0 +1,17 @@
+c1_lr0.3: epocas=20 conv=1 batch=64 lr=0.3 prep=False
+train=22821 valid=5265 test=6914
+test accuracy=0.9609 test loss=0.1252 tiempo=28s params=410183
+
+              precision    recall  f1-score   support
+
+      cesare      0.986     0.994     0.990      1002
+       joseT      0.996     0.934     0.964       965
+        kike      0.934     0.972     0.952      1000
+         liz      0.994     0.927     0.960       934
+         pau      0.959     0.900     0.928      1001
+        tony      0.902     0.998     0.947      1012
+     vegueta      0.972     0.998     0.985      1000
+
+    accuracy                          0.961      6914
+   macro avg      0.963     0.960     0.961      6914
+weighted avg      0.963     0.961     0.961      6914

@@ -6,10 +6,12 @@ Uso (desde la carpeta catastrofes):
     python tiempo_real_catastrofes.py video.mp4
     python tiempo_real_catastrofes.py 0                  # webcam
     python tiempo_real_catastrofes.py video.mp4 --umbral 0.6 --suavizado 15
+    python tiempo_real_catastrofes.py video.mp4 --modelo resultados/<name>/modelo.keras
 ESC para salir.
 """
 import argparse
 import os
+import sys
 from collections import deque
 
 import cv2
@@ -21,13 +23,16 @@ p.add_argument("--umbral", type=float, default=0.5,
                help="debajo de esta probabilidad muestro 'desconocido'")
 p.add_argument("--suavizado", type=int, default=15,
                help="promedio las probabilidades de los últimos N frames (1 = sin promedio)")
+p.add_argument("--modelo", default=None, help="por defecto modelo_catastrofes.keras")
 a = p.parse_args()
 
 import tensorflow as tf
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-ALTO, ANCHO = 21, 28
-model = tf.keras.models.load_model(os.path.join(BASE, "modelo_catastrofes.keras"))
+sys.path.insert(0, os.path.join(BASE, ".."))
+from comun import preparar_escena
+
+model = tf.keras.models.load_model(a.modelo or os.path.join(BASE, "modelo_catastrofes.keras"))
 with open(os.path.join(BASE, "clases_catastrofes.txt")) as f:
     clases = [l.strip() for l in f if l.strip()]
 
@@ -48,8 +53,8 @@ while True:
         break
     fallos = 0
 
-    # Uso el frame completo en BGR, igual que se leyó el dataset con cv2.
-    x = cv2.resize(frame, (ANCHO, ALTO), interpolation=cv2.INTER_AREA)
+    # Mismo preprocesado que el entrenamiento: frame completo a 28x21 en BGR.
+    x = preparar_escena(frame)
     pr = model(x[np.newaxis].astype("float32") / 255., training=False).numpy()[0]
     # Promedio unos frames para que la etiqueta no brinque en cada cuadro.
     ultimas.append(pr)
