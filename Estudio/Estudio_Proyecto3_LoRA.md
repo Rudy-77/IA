@@ -323,4 +323,16 @@ caption → CLIP → vectores 768 ─┐
   - `python scripts/validar_dataset.py`
   - `python scripts/generar.py --lora modelo_lora`
 
+## Parte 5. Lo más importante de saber (resumen de mi corrida real)
+
+- **Qué hice:** Text-to-Image + LoRA sobre Stable Diffusion 1.5 con 56 recortes de arte oficial de Bloodborne, cada uno con su caption que empieza con `bloodborne concept art, `.
+- **Qué se entrena:** solo matrices A y B (rank 4) en las capas de atención del UNet; VAE, CLIP y UNet quedan congelados. Son 797,184 parámetros y el archivo pesa 3.2 MB.
+- **Qué predice el UNet:** el ruido del latente, y la pérdida es el MSE entre ruido real y predicho. Por eso es ruidosa: mi último paso fue 0.0060 pero el promedio de los últimos 50 fue 0.1484. No se interpreta por un paso suelto.
+- **Mi corrida:** 500 pasos, batch efectivo 4 (1 × acumulación 4), 2,000 imágenes vistas ≈ 36 épocas, Tesla T4, 17.7 min.
+- **Resultado A/B** (mismo prompt, seed y 30 pasos): el LoRA cambia el estilo de forma moderada. B es más coherente (paleta fría azul-gris, niebla, gótico detallado); A varía más en color. Fidelidad al prompt casi igual y sin sobreajuste (ninguna imagen copia el dataset).
+- **Por qué el cambio es moderado:** SD 1.5 ya sabía hacer "bloodborne concept art"; el LoRA afina más que crea. Si el profe pregunta, la mejora sería más pasos (700–800) o rank 8, con cuidado de no copiar el dataset.
+- **Limitaciones que debo reconocer:** dataset chico (56), una sola corrida sin repetir, juzgué las imágenes a ojo, y fallos del prompt (el "faro" a veces sale como torre de reloj) que no mejoran con el LoRA.
+- **Problemas reales que tuve:** el dataset no estaba en Drive, diffusers clonado en `/content/diffusers` tapaba el paquete instalado, y la sesión de Colab se reinició y perdió variables y el log. Aprendizaje: guardar todo en Drive y el log de la pérdida.
+- **Ética:** el arte es de FromSoftware/Sony, uso solo académico, no lo presento como oficial ni lo uso comercialmente.
+
 **Si hay poco tiempo, repasa primero:** qué predice el UNet (ruido) y cuál es la pérdida, qué congela y qué entrena el LoRA, la fórmula r·(d+k), batch efectivo y épocas, el tamaño del latente, por qué misma seed en A/B, y qué haces si B ≈ A o si B copia el dataset.

@@ -63,4 +63,4 @@ Que hay **sobreajuste (memorización)**: el LoRA aprendió a reproducir las imá
 
 ## 5. Ética
 
-El arte pertenece a **FromSoftware / Sony Interactive Entertainment**. Lo usé únicamente con fines **académicos** (tarea de la materia) para entrenar un adaptador de práctica. **No redistribuyo los pesos del LoRA ni las imágenes originales**: `raw/` y `modelo_lora/` están fuera de git, y el dataset recortado se conserva solo como evidencia de la entrega. No uso rostros ni marcas de terceros. Las imágenes generadas con el LoRA no deben presentarse como arte oficial ni usarse comercialmente.
+El arte pertenece a **FromSoftware / Sony Interactive Entertainment**. Lo usé únicamente con fines **académicos** (tarea de la materia) para entrenar un adaptador de práctica. **No redistribuyo las imágenes originales** (`raw/` está fuera de git); el dataset recortado y el LoRA entrenado (3.2 MB, `modelo_lora/`) se incluyen solo como evidencia de la entrega. No uso rostros ni marcas de terceros. Las imágenes generadas con el LoRA no deben presentarse como arte oficial ni usarse comercialmente.

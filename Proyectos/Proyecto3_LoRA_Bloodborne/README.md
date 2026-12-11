@@ -88,4 +88,4 @@ Antes de escribir el comando revisé el `argparse` de `train_text_to_image_lora.
 
 ## Nota
 
-Arte oficial de FromSoftware usado solo con fines académicos. No redistribuyo las imágenes originales ni los pesos del LoRA (están fuera de git). Ver la nota de ética en [REPORTE.md](REPORTE.md).
+Arte oficial de FromSoftware usado solo con fines académicos. No redistribuyo las imágenes originales (`raw/` está fuera de git). Incluyo el LoRA entrenado (3.2 MB, `modelo_lora/`) como entrega de la tarea. Ver la nota de ética en [REPORTE.md](REPORTE.md).
