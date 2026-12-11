@@ -1,6 +1,5 @@
 # Reporte — Proyecto 3: Text-to-Image + LoRA (Bloodborne)
 
-Los huecos marcados con `⚠️ actualizar tras correr Colab` se llenan con los resultados del entrenamiento.
 
 ## 1. Datos del entrenamiento
 
@@ -12,9 +11,9 @@ Los huecos marcados con `⚠️ actualizar tras correr Colab` se llenan con los 
 | Batch efectivo | 1 × 4 = 4 |
 | Imágenes vistas | 500 × 4 = 2,000, o sea ≈ 36 épocas (2,000 / 56) |
 | GPU | Tesla T4, `cuda: True` (de `resultados/info_entrenamiento.json`) |
-| Tiempo de entrenamiento | ⚠️ actualizar tras correr Colab (no quedó registrado: la sesión se reinició antes de G1) |
-| Pérdida del último paso | ⚠️ actualizar tras correr Colab (no quedó registrada: `entrenamiento.log` no se conservó) |
-| Pérdida promedio, últimos 50 pasos | ⚠️ actualizar tras correr Colab |
+| Tiempo de entrenamiento | 17.7 min en Tesla T4 (≈1.97 s por paso optimizador) |
+| Pérdida del último paso | 0.0060 (muy variable: la pérdida de un solo paso va de ≈0.002 a ≈0.9) |
+| Pérdida promedio, últimos 50 pasos | 0.1484 (la pérdida del paso suelta es ruidosa, así que el promedio es el dato útil) |
 | Tamaño de `pytorch_lora_weights.safetensors` | 3,226,184 bytes (≈3.2 MB): 256 tensores LoRA, todos rank 4, 797,184 parámetros en fp32 |
 
 ## 2. Tabla de evaluación

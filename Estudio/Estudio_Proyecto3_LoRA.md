@@ -4,7 +4,7 @@ Guía para la defensa con el profe César Díaz. Primero 14 conceptos de difusi�
 
 > Para un chat nuevo del proyecto: usa este documento para hacerme preguntas tipo examen, una por una, y corrige mis respuestas con lo que dice aquí.
 
-> Aviso: los números marcados con `⚠️ actualizar tras correr Colab` (GPU, tiempo, pérdida, tamaño del archivo, y mis conclusiones de la comparación A/B) dependen del entrenamiento en Colab. Llénalos con los datos que traigas de `info_entrenamiento.json` y de `REPORTE.md`.
+> Nota: los números de entrenamiento (T4, 17.7 min, pérdida 0.0060 / promedio 0.1484, 3.2 MB) vienen de mi corrida real en Colab.
 
 > Nota: los 797,184 parámetros del LoRA los calculé a mano y coinciden con el `.safetensors` real (256 tensores rank 4, 3,226,184 bytes).
 
@@ -45,7 +45,7 @@ En cada paso de entrenamiento:
 4. **Pérdida = MSE(ε̂, ε)**: error cuadrático medio entre el ruido predicho y el real.
 5. Backpropagation: solo cambian los pesos del LoRA.
 
-No es "predecir el siguiente token" como en un LLM: es "predecir el ruido". La pérdida no baja de forma suave ni llega cerca de 0 porque cada paso usa un `t` y un ruido aleatorios. Se ve ruidosa y baja poco. Mi pérdida final: ⚠️ actualizar tras correr Colab.
+No es "predecir el siguiente token" como en un LLM: es "predecir el ruido". La pérdida no baja de forma suave ni llega cerca de 0 porque cada paso usa un `t` y un ruido aleatorios. Se ve ruidosa y baja poco. Mi pérdida del último paso fue 0.0060, pero el promedio de los últimos 50 pasos fue 0.1484 y los valores sueltos iban de ≈0.002 a ≈0.9.
 
 ### 6. LoRA (W + BA)
 Low-Rank Adaptation. En lugar de reentrenar una matriz de pesos `W` (d×k), la **congelo** y le sumo una corrección de rango bajo:
@@ -175,7 +175,7 @@ Porque en una T4 no cabe más de una imagen por paso con holgura. Acumulando 4 g
 Congelados: el **VAE**, el **text encoder (CLIP)** y el **UNet original**. Solo entreno las matrices A y B de las capas de atención del UNet (`to_q`, `to_k`, `to_v`, `to_out.0`): ≈ **0.8 M** de parámetros frente a ~860 M del UNet (≈0.09 %).
 
 **15. ¿Qué pérdida usa y qué predice?**
-MSE entre el **ruido** que agregué al latente y el ruido que predice el UNet. No predice la imagen ni un token. Pérdida final: ⚠️ actualizar tras correr Colab.
+MSE entre el **ruido** que agregué al latente y el ruido que predice el UNet. No predice la imagen ni un token. Pérdida del último paso: 0.0060; promedio de los últimos 50 pasos: 0.1484.
 
 **16. ¿Qué archivos produce el entrenamiento?**
 En `modelo_lora/`: `pytorch_lora_weights.safetensors` (los pesos del adaptador, 3.2 MB) y las carpetas `checkpoint-250` y `checkpoint-500`. No es un Stable Diffusion completo (~4 GB).
@@ -229,7 +229,7 @@ Calcula en 16 bits: la mitad de memoria y más velocidad en la T4, con riesgo de
 Guarda el estado a los 250 y 500 pasos. Sirve para recuperar algo si la sesión se cae y para probar un LoRA con menos pasos si hay sobreajuste.
 
 **33. ¿Cuánto tardó y qué GPU usaste?**
-GPU: Tesla T4. Tiempo y pérdida final: ⚠️ actualizar tras correr Colab (no quedaron registrados).
+GPU: Tesla T4. Tiempo 17.7 min; pérdida del último paso 0.0060, promedio de los últimos 50 pasos 0.1484.
 
 **34. ¿Qué limitaciones tiene tu dataset?**
 Son pocas imágenes, algunas escenas parecidas entre sí, las criaturas están sobre fondo blanco y son solo 5, y vienen de páginas escaneadas (resolución limitada y restos de borde en alguna). Es un ejercicio de laboratorio, no un modelo de producción.
@@ -313,7 +313,7 @@ caption → CLIP → vectores 768 ─┐
 - **Entrenamiento:**
   - 500 pasos, lr 1e-4 constante, warmup 0, batch 1 × acumulación 4 = 4, fp16, gradient checkpointing, seed 42, checkpoint cada 250.
   - 2,000 imágenes vistas ≈ 36 épocas.
-  - GPU: Tesla T4. Tiempo: ⚠️ actualizar tras correr Colab. Pérdida final: ⚠️ actualizar tras correr Colab.
+  - GPU: Tesla T4. Tiempo: ⚠️ actualizar tras correr Colab. Pérdida del último paso: 0.0060; promedio de los últimos 50 pasos: 0.1484.
 - **Inferencia / comparación A/B:**
   - 30 pasos, seed 42, guidance 7.5 (por defecto).
   - Prompt negativo: `blurry, low quality, watermark, text`.
