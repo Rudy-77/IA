@@ -26,9 +26,9 @@ PANORAMICA = 2.0  # si ancho/alto pasa de esto, saco 2 recortes
 # None = uso el panel completo. Con prefijo "P" la caja es relativa a la página
 # (cuando el detector no encuentra bien el panel).
 ESCENAS = {
-    2: None, 14: (0, 0.15, 1, 1), 17: None, 18: None, 22: None, 24: None, 32: (0.05, 0, 0.72, 0.92),
+    2: None, 14: (0, 0.15, 1, 1), 17: None, 18: None, 22: None, 24: None, 32: (0.05, 0, 0.64, 0.92),
     34: (0, 0, 0.6, 0.53), 36: None, 38: None, 45: (0, 0, 1, 0.45),
-    48: None, 50: None, 52: None, 64: (0.22, 0, 1, 1), 66: None, 70: None, 74: None,
+    48: (0, 0, 1, 0.86), 50: None, 52: None, 64: (0.22, 0, 1, 1), 66: None, 70: None, 74: None,
     76: (0, 0, 1, 0.9), 78: None, 80: (0, 0, 1, 0.95), 88: None, 90: None,
     94: (0, 0, 1, 0.6), 96: None, 98: (0, 0, 1, 0.92), 106: None, 108: None,
     110: None, 112: None, 122: None, 126: None, 128: (0, 0.08, 0.7, 0.7), 130: None, 137: (0, 0, 1, 0.92),
@@ -37,9 +37,8 @@ ESCENAS = {
     212: (0, 0, 1, 0.55), 214: (0, 0, 0.62, 0.6), 216: None,
 }
 CRIATURAS = {
-    51: (0, 0.15, 0.75, 1), 144: (0, 0, 0.78, 1), 60: (0, 0.08, 1, 1),
-    72: (0, 0.05, 1, 1), 168: (0, 0.15, 1, 1), 82: (0, 0.1, 1, 1),
-    134: (0, 0.05, 1, 0.9),
+    51: (0, 0.15, 0.75, 1), 144: (0, 0, 0.94, 1), 60: (0, 0.08, 1, 1),
+    72: (0, 0.05, 1, 1), 168: (0, 0.15, 1, 1),
 }
 
 
@@ -65,6 +64,18 @@ def trim(im, max_frac=0.04):
     # además de los bordes lisos, quito 1.5 % por lado para evitar restos de marco
     mx, my = int(w * 0.015), int(h * 0.015)
     return im.crop((l + mx, t + my, w - r - mx, h - b - my))
+
+
+def cuadrar(im):
+    """Para criaturas: en vez de cortar al sujeto, lo centro en un lienzo cuadrado del color del fondo."""
+    import numpy as np
+    a = np.asarray(im)
+    borde = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
+    fondo = tuple(int(v) for v in np.median(borde, axis=0))
+    s = max(im.size)
+    lienzo = Image.new("RGB", (s, s), fondo)
+    lienzo.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
+    return lienzo
 
 
 def recortes(im):
@@ -104,7 +115,10 @@ def main():
             px0, py0, px1, py1 = (px0 + sub[0] * bw, py0 + sub[1] * bh,
                                   px0 + sub[2] * bw, py0 + sub[3] * bh)
         panel = trim(im.crop((int(px0), int(py0), int(px1), int(py1))))
-        cuadros, lado = recortes(panel)
+        if tipo == "criatura":
+            cuadros, lado = [cuadrar(panel).resize((LADO, LADO), Image.LANCZOS)], min(panel.size)
+        else:
+            cuadros, lado = recortes(panel)
         if lado < LADO:
             print(f"aviso: {numero} {r['titulo']} tiene lado corto {lado} < {LADO}")
         for i, c in enumerate(cuadros):
