@@ -1,0 +1,13 @@
+{
+  "gpu": "Tesla T4",
+  "cuda": true,
+  "torch": "2.14.1+cu130",
+  "diffusers_tag": "v0.43.0",
+  "entrenamiento": {
+    "pasos": 500,
+    "rank": 4,
+    "perdida_final": null,
+    "perdida_prom50": null,
+    "min": null
+  }
+}

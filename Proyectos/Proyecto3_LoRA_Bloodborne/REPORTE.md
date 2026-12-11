@@ -11,11 +11,11 @@ Los huecos marcados con `⚠️ actualizar tras correr Colab` se llenan con los 
 | Pasos / rank / lr | 500 / 4 / 1e-4 constante |
 | Batch efectivo | 1 × 4 = 4 |
 | Imágenes vistas | 500 × 4 = 2,000, o sea ≈ 36 épocas (2,000 / 56) |
-| GPU | ⚠️ actualizar tras correr Colab (se espera Tesla T4, `cuda: True`) |
-| Tiempo de entrenamiento | ⚠️ actualizar tras correr Colab |
-| Pérdida del último paso | ⚠️ actualizar tras correr Colab |
+| GPU | Tesla T4, `cuda: True` (de `resultados/info_entrenamiento.json`) |
+| Tiempo de entrenamiento | ⚠️ actualizar tras correr Colab (no quedó registrado: la sesión se reinició antes de G1) |
+| Pérdida del último paso | ⚠️ actualizar tras correr Colab (no quedó registrada: `entrenamiento.log` no se conservó) |
 | Pérdida promedio, últimos 50 pasos | ⚠️ actualizar tras correr Colab |
-| Tamaño de `pytorch_lora_weights.safetensors` | ⚠️ actualizar tras correr Colab |
+| Tamaño de `pytorch_lora_weights.safetensors` | 3,226,184 bytes (≈3.2 MB): 256 tensores LoRA, todos rank 4, 797,184 parámetros en fp32 |
 
 ## 2. Tabla de evaluación
 
@@ -25,10 +25,12 @@ Imágenes: `resultados/comparacion_A_base*.png`, `resultados/comparacion_B_lora*
 
 | Criterio | Imagen A (base) | Imagen B (+LoRA) |
 |---|---|---|
-| ¿Se parece al dominio del dataset (Yharnam, gótico oscuro, niebla)? | ⚠️ actualizar tras correr Colab | ⚠️ actualizar tras correr Colab |
-| Fidelidad al prompt (¿respeta lo que pedí?) | ⚠️ actualizar tras correr Colab | ⚠️ actualizar tras correr Colab |
-| Diversidad entre seeds distintas (rejilla) | ⚠️ actualizar tras correr Colab | ⚠️ actualizar tras correr Colab |
-| ¿Se ve sobreajuste (fotocopia del dataset)? | no aplica | ⚠️ actualizar tras correr Colab |
+| ¿Se parece al dominio del dataset (Yharnam, gótico oscuro, niebla)? | Parcialmente. El base ya conoce "bloodborne" y da ambientes góticos oscuros, pero con paletas muy variables (marrón cálido, rojo intenso, azul saturado) y aspecto de ilustración digital genérica. | Más. Paleta fría azul-gris constante, mucha niebla, arquitectura gótica más ornamentada y figuras más cercanas al cazador del juego. |
+| Fidelidad al prompt | Alta: calle con farol y cazador, faro, bestia en bosque nevado, aunque en la seed 7 el "faro" es una torre de reloj y en la 123 la calle no tiene cazador visible. | Alta también, con los mismos fallos en algunas seeds: la seed 7 del faro vuelve a ser una torre de reloj y en la bestia con seed 7 sale un cazador y no una bestia. El LoRA no empeora el prompt; el faro queda más "gótico". |
+| Diversidad entre seeds (rejilla) | Alta: composición y colores cambian bastante de una seed a otra. | Media-alta: la composición sí cambia, pero la paleta se vuelve parecida en las 9 imágenes (todo azul-gris frío). Es el efecto de haber aprendido el estilo. |
+| ¿Se ve sobreajuste (fotocopia)? | no aplica | No. Ninguna imagen reproduce una del dataset y los prompts nuevos (faro, bestia) generan escenas nuevas con el estilo. |
+
+Lectura hecha por mí sobre `rejilla_A_base.png` y `rejilla_B_lora.png` (3 prompts × 3 seeds); conviene confirmarla mirando las imágenes con calma.
 
 Qué voy a mirar para llenarla:
 - **Dominio:** que B tenga la paleta, la niebla, la luna y la arquitectura de Yharnam, y que A se vea más genérico o fotográfico.
@@ -36,9 +38,9 @@ Qué voy a mirar para llenarla:
 - **Diversidad:** que con otra seed B cambie la composición. Si las 3 columnas se parecen entre sí, hay colapso.
 - **Sobreajuste:** que B no reproduzca una imagen del dataset ignorando el prompt, sobre todo en los prompts nuevos.
 
-Conclusión: ⚠️ actualizar tras correr Colab.
+Conclusión: el LoRA sí cambia el estilo, pero el cambio es **moderado**, no radical, porque Stable Diffusion 1.5 ya sabe dibujar "bloodborne concept art". B queda más coherente (paleta fría, niebla, gótico detallado) y A más variable. No hay sobreajuste visible, así que 500 pasos con rank 4 no fueron excesivos. Para un efecto más marcado habría que probar más pasos (700–800) o rank 8 con la celda H, sin pasar de ahí por el riesgo de copiar el dataset.
 
-Experimento opcional (300 vs 700 pasos, o rank 4 vs 8): ⚠️ actualizar tras correr Colab (si lo hago).
+Experimento opcional (300 vs 700 pasos, o rank 4 vs 8): no lo hice.
 
 ## 3. Respuestas a las preguntas para pensar
 

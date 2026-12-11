@@ -6,7 +6,7 @@ Guía para la defensa con el profe César Díaz. Primero 14 conceptos de difusi�
 
 > Aviso: los números marcados con `⚠️ actualizar tras correr Colab` (GPU, tiempo, pérdida, tamaño del archivo, y mis conclusiones de la comparación A/B) dependen del entrenamiento en Colab. Llénalos con los datos que traigas de `info_entrenamiento.json` y de `REPORTE.md`.
 
-> Aviso: los parámetros del LoRA (797,184) los calculé yo a mano a partir de la arquitectura de SD 1.5 y de las capas que adapta el script; confírmalos contra el tamaño real del `.safetensors`.
+> Nota: los 797,184 parámetros del LoRA los calculé a mano y coinciden con el `.safetensors` real (256 tensores rank 4, 3,226,184 bytes).
 
 ---
 
@@ -55,7 +55,7 @@ Low-Rank Adaptation. En lugar de reentrenar una matriz de pesos `W` (d×k), la *
 - Solo entreno `A` y `B`. `B` empieza en 0 (o equivalente) y `A` con valores pequeños, así que al inicio el modelo es idéntico al original.
 - Parámetros que añade por matriz: **r·(d+k)** en vez de d·k.
 - En este script (`train_text_to_image_lora.py`) el LoRA va en las capas de atención del UNet: `to_q`, `to_k`, `to_v` y `to_out.0`. Uso **rank 4** y `lora_alpha = rank`, o sea escala 1.
-- Resultado: un archivo pequeño (`pytorch_lora_weights.safetensors`, ≈3 MB, ⚠️ actualizar tras correr Colab) que se **suma** al modelo base. Se puede cargar o quitar (`load_lora_weights`, `unload_lora_weights`).
+- Resultado: un archivo pequeño (`pytorch_lora_weights.safetensors`, 3.2 MB) que se **suma** al modelo base. Se puede cargar o quitar (`load_lora_weights`, `unload_lora_weights`).
 - Ventajas: menos VRAM, entrena rápido y es más difícil que "rompa" el modelo base.
 
 ### 7. Text-to-Image + LoRA vs DreamBooth vs full fine-tuning
@@ -178,7 +178,7 @@ Congelados: el **VAE**, el **text encoder (CLIP)** y el **UNet original**. Solo 
 MSE entre el **ruido** que agregué al latente y el ruido que predice el UNet. No predice la imagen ni un token. Pérdida final: ⚠️ actualizar tras correr Colab.
 
 **16. ¿Qué archivos produce el entrenamiento?**
-En `modelo_lora/`: `pytorch_lora_weights.safetensors` (los pesos del adaptador, ⚠️ actualizar tras correr Colab su tamaño) y las carpetas `checkpoint-250` y `checkpoint-500`. No es un Stable Diffusion completo (~4 GB).
+En `modelo_lora/`: `pytorch_lora_weights.safetensors` (los pesos del adaptador, 3.2 MB) y las carpetas `checkpoint-250` y `checkpoint-500`. No es un Stable Diffusion completo (~4 GB).
 
 **17. ¿Cómo hice la comparación A/B?**
 Con el mismo prompt, la **misma seed (42)** y 30 pasos de inferencia: A con el modelo base y B después de `load_lora_weights`. Lo repetí con 3 prompts (uno parecido a un caption del dataset, un faro en un acantilado y una bestia en un bosque nevado) y con una rejilla de 3 seeds (42, 7 y 123) para ver diversidad.
@@ -187,7 +187,7 @@ Con el mismo prompt, la **misma seed (42)** y 30 pasos de inferencia: A con el m
 Para que la única diferencia sea el LoRA. Con seeds distintas no sabría si ganó el LoRA o la suerte.
 
 **19. ¿Qué resultados obtuviste?**
-⚠️ actualizar tras correr Colab (resumir la tabla de `REPORTE.md`: dominio, fidelidad al prompt, diversidad entre seeds, sobreajuste).
+El LoRA cambia el estilo de forma **moderada**: B tiene paleta fría azul-gris, más niebla y arquitectura gótica más detallada; A es más variable (marrones, rojos, azules saturados). Ambos respetan el prompt casi igual y no hay sobreajuste: ninguna imagen copia una del dataset. El cambio no es radical porque SD 1.5 ya conoce "bloodborne".
 
 **20. ¿Por qué usaste prompts que no están en el dataset?**
 Para saber si el LoRA **generalizó** o solo memorizó. Un faro no aparece en mis 56 imágenes: si B lo dibuja con el estilo de Yharnam, aprendió el estilo; si dibuja una catedral, copió.
@@ -199,7 +199,7 @@ El LoRA casi no cambió nada (subajuste). Reviso que cargué la carpeta correcta
 Es sobreajuste. Bajo los pasos (300, o uso `checkpoint-250`), uso rank menor, agrego más variedad de imágenes y varío los captions. Lo verifico con prompts nuevos y otras seeds.
 
 **23. ¿Qué pasa con la diversidad entre seeds?**
-Con otra seed, B debe cambiar la composición manteniendo el estilo. Si las 3 columnas de la rejilla se parecen demasiado, hay colapso hacia lo memorizado. Resultado: ⚠️ actualizar tras correr Colab.
+Con otra seed, B debe cambiar la composición manteniendo el estilo. Si las 3 columnas de la rejilla se parecen demasiado, hay colapso hacia lo memorizado. Resultado: la composición cambia con la seed, pero la paleta de B es parecida en las 9 imágenes (azul-gris frío): diversidad media-alta, sin colapso.
 
 **24. ¿Por qué no usaste DreamBooth?**
 DreamBooth enseña **un sujeto concreto** con 5–20 fotos y un token raro. Yo quiero un **estilo/dominio** con captions distintos, que es lo que hace Text-to-Image + LoRA.
@@ -211,7 +211,7 @@ Reentrenar los ~1,000 M de parámetros necesita mucha más VRAM, más tiempo y m
 Es lo mismo en otra arquitectura: dataset JSONL (preguntas/respuestas → imagen/caption), adaptador LoRA con PEFT, y el resultado es un adaptador que se carga sobre el modelo base. Cambia la pérdida: ruido en el latente en vez de siguiente token.
 
 **27. ¿Por qué entrenaste en Colab y no en tu laptop?**
-Mi laptop no tiene GPU NVIDIA (sin CUDA). Colab da una T4 gratis. Salida de la celda B1: `cuda: True` y GPU ⚠️ actualizar tras correr Colab.
+Mi laptop no tiene GPU NVIDIA (sin CUDA). Colab da una T4 gratis. Salida de la celda B1: `cuda: True` y GPU Tesla T4.
 
 **28. ¿Qué es el espacio latente y por qué se usa?**
 El VAE comprime 512×512×3 a 64×64×4 (48 veces menos números). Es mucho más barato quitar ruido ahí que en píxeles, y el decoder devuelve la imagen al final.
@@ -229,7 +229,7 @@ Calcula en 16 bits: la mitad de memoria y más velocidad en la T4, con riesgo de
 Guarda el estado a los 250 y 500 pasos. Sirve para recuperar algo si la sesión se cae y para probar un LoRA con menos pasos si hay sobreajuste.
 
 **33. ¿Cuánto tardó y qué GPU usaste?**
-⚠️ actualizar tras correr Colab (tiempo en min, Tesla T4, pérdida final).
+GPU: Tesla T4. Tiempo y pérdida final: ⚠️ actualizar tras correr Colab (no quedaron registrados).
 
 **34. ¿Qué limitaciones tiene tu dataset?**
 Son pocas imágenes, algunas escenas parecidas entre sí, las criaturas están sobre fondo blanco y son solo 5, y vienen de páginas escaneadas (resolución limitada y restos de borde en alguna). Es un ejercicio de laboratorio, no un modelo de producción.
@@ -269,7 +269,7 @@ Total del LoRA en el UNet de SD 1.5 con rank 4 (cálculo propio: capas `to_q`, `
 - Cada bloque con canal C añade 14·r·C + 1,536·r (self-attn: 4 matrices C×C; cross-attn: q y out C×C, k y v de 768→C).
 - Con r = 4: 5 bloques de C=320, 5 de C=640 y 6 de C=1280.
 - 5·24,064 + 5·41,984 + 6·77,824 = 120,320 + 209,920 + 466,944 = **797,184 parámetros** ≈ 0.8 M.
-- En fp32: 797,184 × 4 bytes ≈ **3.2 MB**. ⚠️ actualizar tras correr Colab (confirmar con el tamaño real del archivo).
+- En fp32: 797,184 × 4 bytes ≈ **3.2 MB**. Confirmado: el archivo real pesa 3,226,184 bytes con 797,184 parámetros.
 
 ### Batch efectivo, imágenes vistas y épocas
 - Batch efectivo = batch × acumulación = 1 × 4 = **4**.
@@ -313,7 +313,7 @@ caption → CLIP → vectores 768 ─┐
 - **Entrenamiento:**
   - 500 pasos, lr 1e-4 constante, warmup 0, batch 1 × acumulación 4 = 4, fp16, gradient checkpointing, seed 42, checkpoint cada 250.
   - 2,000 imágenes vistas ≈ 36 épocas.
-  - GPU: ⚠️ actualizar tras correr Colab. Tiempo: ⚠️ actualizar tras correr Colab. Pérdida final: ⚠️ actualizar tras correr Colab.
+  - GPU: Tesla T4. Tiempo: ⚠️ actualizar tras correr Colab. Pérdida final: ⚠️ actualizar tras correr Colab.
 - **Inferencia / comparación A/B:**
   - 30 pasos, seed 42, guidance 7.5 (por defecto).
   - Prompt negativo: `blurry, low quality, watermark, text`.
