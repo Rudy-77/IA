@@ -313,7 +313,7 @@ caption → CLIP → vectores 768 ─┐
 - **Entrenamiento:**
   - 500 pasos, lr 1e-4 constante, warmup 0, batch 1 × acumulación 4 = 4, fp16, gradient checkpointing, seed 42, checkpoint cada 250.
   - 2,000 imágenes vistas ≈ 36 épocas.
-  - GPU: Tesla T4. Tiempo: ⚠️ actualizar tras correr Colab. Pérdida del último paso: 0.0060; promedio de los últimos 50 pasos: 0.1484.
+  - GPU: Tesla T4. Tiempo: 17.7 min. Pérdida del último paso: 0.0060; promedio de los últimos 50 pasos: 0.1484.
 - **Inferencia / comparación A/B:**
   - 30 pasos, seed 42, guidance 7.5 (por defecto).
   - Prompt negativo: `blurry, low quality, watermark, text`.
