@@ -5,10 +5,13 @@ import random
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
+import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from sklearn.neural_network import MLPClassifier
+from sklearn.preprocessing import StandardScaler
 from sklearn.tree import export_text, plot_tree
 
 import juego_pygame_esquivar_centro as jg
@@ -22,11 +25,11 @@ FIN = "<!-- /RESULTADOS -->"
 
 def cargar(g: jg.Juego, ruta: str) -> None:
     df = pd.read_csv(ruta)
-    g.n_pelotas = sum(c.endswith("_dist") for c in df.columns) - 1
+    if list(df.columns) != jg.COLUMNAS_CSV:
+        raise SystemExit("El CSV no tiene las 12 entradas de esta versión. Graba uno nuevo con M y C.")
     g._reset_estado_juego()
-    campos = jg.Sample.__dataclass_fields__.keys()
     for fila in df.to_dict("records"):
-        g.datos.append(jg.Sample(**{c: fila.get(c, 0) for c in campos}))
+        g.datos.append(jg.Sample(**fila))
 
 
 def jugar_auto(g: jg.Juego, modelo: str, semilla: int) -> int:
@@ -42,10 +45,35 @@ def jugar_auto(g: jg.Juego, modelo: str, semilla: int) -> int:
     return g.golpes
 
 
+CAPAS = [(8, 8), (16, 8), (16, 16), (32, 16), (32, 32), (64, 32), (64, 64)]
+
+
+def probar_capas(g: jg.Juego) -> None:
+    # entreno la red con cada configuración y la pongo a jugar con las mismas semillas
+    X = np.array([[getattr(s, c) for c in jg.ENTRADAS] for s in g.datos])
+    y = np.array([s.accion for s in g.datos])
+    k = int(len(y) * 0.8)
+    g.cols = list(jg.ENTRADAS)
+    g.modelo_entrenado = True
+    print("capas      exactitud_bloques  golpes_por_semilla  total")
+    for capas in CAPAS:
+        sc = StandardScaler().fit(X[:k])
+        red = MLPClassifier(capas, alpha=jg.ALPHA, max_iter=500, random_state=42).fit(sc.transform(X[:k]), y[:k])
+        acc = red.score(sc.transform(X[k:]), y[k:])
+        sc = StandardScaler().fit(X)
+        g.modelos["mlp"] = (sc, MLPClassifier(capas, alpha=jg.ALPHA, max_iter=500, random_state=42).fit(sc.transform(X), y))
+        golpes = [jugar_auto(g, "mlp", s) for s in SEMILLAS]
+        print(f"{str(capas):10} {acc:17.3f}  {str(golpes):18}  {sum(golpes)}")
+
+
 def main() -> None:
-    ruta = sys.argv[1] if len(sys.argv) > 1 else os.path.join(BASE, "datos_esquivar.csv")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    ruta = args[0] if args else os.path.join(BASE, "datos_esquivar.csv")
     g = jg.Juego()
     cargar(g, ruta)
+    if "--capas" in sys.argv:
+        probar_capas(g)
+        return
     ok, info = g.entrenar_modelo()
     if not ok:
         print(info)
@@ -71,7 +99,7 @@ def main() -> None:
         filas.append(f"| {s} | {res['mlp'][i]} | {res['arbol'][i]} |")
     filas.append(f"| **Total** | **{sum(res['mlp'])}** | **{sum(res['arbol'])}** |")
     texto = (
-        f"Dataset: {len(g.datos)} frames, {g.n_pelotas} pelota(s). "
+        f"Dataset: {len(g.datos)} frames, 2 pelotas + el rojo, 12 entradas. "
         f"Exactitud en el 20 % de prueba: {info.replace(chr(10), '; ')}.\n\n"
         f"Golpes (`golpes=`) en modo automático, {FRAMES} frames por partida "
         f"(60 s a 45 fps), mismas semillas para los dos modelos:\n\n" + "\n".join(filas) + "\n"

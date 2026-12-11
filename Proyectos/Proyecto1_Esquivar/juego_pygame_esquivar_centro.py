@@ -20,7 +20,7 @@ EXTRA_SCALE = 1.1
 
 N_PELOTAS = 2
 CAPAS_RED = (32, 32)  # la que mejor salió al comparar configuraciones con comparar.py --capas
-ALPHA = 5  # con alpha grande (1 o 5) la red se quedaba quieta casi todo el tiempo
+ALPHA = 5  # regularización L2 fuerte; es el valor que dejé después de probar
 
 # Acción 0 = quieto, 1..8 = las 8 direcciones en sentido horario empezando arriba
 DIRS = [(0, 0), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]

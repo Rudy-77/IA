@@ -54,9 +54,9 @@ Que hay **sobreajuste (memorización)**: el LoRA aprendió a reproducir las imá
 ## 4. Decisiones y limitaciones
 
 - **Un dominio coherente** en lugar de todo el arte: con pocas imágenes el modelo aprende mejor un estilo concreto.
-- **Los originales son páginas de libro**, así que recorté paneles de arte y los pasé a 512×512; varias imágenes salen de la misma página y de escenas parecidas (por ejemplo dos recortes de un mismo cementerio), lo que reduce la variedad real del dataset.
+- **Los originales son páginas de libro**, así que recorté paneles de arte y los pasé a 512×512; hay escenas parecidas entre sí (por ejemplo, dos recortes izquierda/derecha de un mismo cementerio), lo que reduce la variedad real del dataset.
 - **Las criaturas están sobre fondo blanco** y son solo 5 de 56; el LoRA puede asociar "criatura" con fondo blanco. Lo dije en el caption (`on a plain white background`) para que el modelo lo separe.
-- Hay 3 imágenes con ligeros restos de borde o texto japonés pequeño; no las quité para no reducir más el dataset.
+- Algunas imágenes pueden conservar restos mínimos de borde del libro o rótulos pequeños; no las descarté para no reducir más el dataset.
 - Desactivo el *safety checker* de Stable Diffusion en la inferencia porque con arte oscuro daba falsos positivos (imágenes negras). Es solo para generar; no cambia el entrenamiento.
 - Con una sola corrida (seed 42) no puedo separar el efecto del LoRA de la suerte; por eso comparo con 3 prompts y 3 seeds.
 

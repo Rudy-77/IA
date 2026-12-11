@@ -17,8 +17,10 @@ def main() -> None:
     out = os.path.join(BASE, "graficas")
     os.makedirs(out, exist_ok=True)
 
-    # saco las columnas de distancia que existen según el número de pelotas
-    dist_cols = [c for c in df.columns if c.endswith("_dist")]
+    # las distancias ya no son entradas, las calculo solo para graficar
+    for pre in ("ball1", "ball2", "rojo"):
+        df[f"{pre}_dist"] = np.hypot(df[f"{pre}_dx"], df[f"{pre}_dy"])
+    dist_cols = ["ball1_dist", "ball2_dist", "rojo_dist"]
 
     # distribución de acciones
     cuentas = df["accion"].value_counts().reindex(range(9), fill_value=0)
@@ -65,7 +67,7 @@ def main() -> None:
     plt.close()
 
     # correlación entre entradas
-    entradas = df.drop(columns=["move_dx", "move_dy", "accion", "dist_min"])
+    entradas = df.drop(columns=["move_dx", "move_dy", "accion", "dist_min"] + dist_cols)
     corr = entradas.corr().values
     plt.figure(figsize=(8, 7))
     plt.imshow(corr, cmap="coolwarm", vmin=-1, vmax=1)
