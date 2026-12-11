@@ -265,7 +265,7 @@ Una matriz `W` de d×k tiene d·k parámetros. El LoRA añade `B` (d×r) y `A` (
 | Cross-attn K (texto 768 → 320) | 320×768 | 245,760 | 4 | 4·(320+768) = **4,352** | 1.8 % |
 | Atención 1280×1280 | 1280×1280 | 1,638,400 | 4 | 4·2,560 = **10,240** | 0.6 % |
 
-Total del LoRA en el UNet de SD 1.5 con rank 4 (cálculo propio: capas `to_q`, `to_k`, `to_v`, `to_out.0` de los 20 bloques de atención del UNet):
+Total del LoRA en el UNet de SD 1.5 con rank 4 (cálculo propio: capas `to_q`, `to_k`, `to_v`, `to_out.0` de los 16 bloques de atención del UNet):
 - Cada bloque con canal C añade 14·r·C + 1,536·r (self-attn: 4 matrices C×C; cross-attn: q y out C×C, k y v de 768→C).
 - Con r = 4: 5 bloques de C=320, 5 de C=640 y 6 de C=1280.
 - 5·24,064 + 5·41,984 + 6·77,824 = 120,320 + 209,920 + 466,944 = **797,184 parámetros** ≈ 0.8 M.
