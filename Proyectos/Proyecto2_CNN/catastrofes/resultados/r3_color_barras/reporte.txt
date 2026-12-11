@@ -1,0 +1,15 @@
+r3_color_barras: epocas=100 conv=3 batch=64 lr=0.1 dropout_conv=0.3 dense=128 seed=42 filtros=32 bn=False momentum=0.0 dropout_densa=0.5 suavizado=0.0 aumento=True paciencia=0 mejor_epoca=100 color=True barras=True peso_clase=-
+train=32079 valid=7960 test=9961
+test accuracy=0.4341 test loss=1.6904 tiempo=409s params=290629
+
+              precision    recall  f1-score   support
+
+    incendio      0.656     0.395     0.493      1998
+  inundacion      0.375     0.511     0.433      1989
+   terremoto      0.378     0.582     0.458      2000
+     tornado      0.772     0.259     0.388      1976
+     tsunami      0.365     0.422     0.391      1998
+
+    accuracy                          0.434      9961
+   macro avg      0.509     0.434     0.433      9961
+weighted avg      0.509     0.434     0.433      9961

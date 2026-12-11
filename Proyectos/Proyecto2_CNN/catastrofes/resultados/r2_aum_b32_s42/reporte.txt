@@ -1,0 +1,15 @@
+r2_aum_b32_s42: epocas=100 conv=3 batch=32 lr=0.1 dropout_conv=0.3 dense=128 seed=42 filtros=32 bn=False momentum=0.0 dropout_densa=0.5 suavizado=0.0 aumento=True paciencia=0 mejor_epoca=100
+train=32079 valid=7960 test=9961
+test accuracy=0.4548 test loss=2.0214 tiempo=455s params=290629
+
+              precision    recall  f1-score   support
+
+    incendio      0.700     0.513     0.592      1998
+  inundacion      0.392     0.387     0.389      1989
+   terremoto      0.396     0.489     0.438      2000
+     tornado      0.598     0.513     0.552      1976
+     tsunami      0.314     0.372     0.341      1998
+
+    accuracy                          0.455      9961
+   macro avg      0.480     0.455     0.462      9961
+weighted avg      0.480     0.455     0.462      9961
