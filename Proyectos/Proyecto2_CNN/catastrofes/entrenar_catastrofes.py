@@ -11,6 +11,7 @@ tiempo real.
 """
 import argparse
 import csv
+import json
 import os
 import re
 import shutil
@@ -52,6 +53,13 @@ p.add_argument("--color", action="store_true",
 p.add_argument("--barras", action="store_true",
                help="al entrenar agrego a veces barras negras laterales o arriba/abajo")
 p.add_argument("--peso-clase", default="", help="pesos por clase, ej. inundacion=1.5,terremoto=0.8")
+p.add_argument("--l2", type=float, default=0.0,
+               help="regularización L2 en los kernels de las Conv2D y de la Dense oculta")
+p.add_argument("--gap", action="store_true", help="GlobalAveragePooling2D en lugar de Flatten")
+p.add_argument("--aumento-fuerte", action="store_true",
+               help="además del aumento, RandomZoom(0.1) y RandomRotation(0.05); implica --aumento")
+p.add_argument("--lr-final", type=float, default=0.0,
+               help="si es > 0 el lr baja con decaimiento coseno de --lr hasta este valor")
 p.add_argument("--guardar", action="store_true")
 p.add_argument("--max-por-clase", type=int, default=10000)
 a = p.parse_args()
@@ -60,7 +68,8 @@ import tensorflow as tf
 from tensorflow.keras.utils import to_categorical
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import (Conv2D, MaxPooling2D, Dropout, Flatten, Dense, LeakyReLU, Input,
-                                     BatchNormalization, RandomFlip, RandomTranslation, RandomContrast)
+                                     BatchNormalization, RandomFlip, RandomTranslation, RandomContrast,
+                                     RandomZoom, RandomRotation, GlobalAveragePooling2D)
 
 tf.keras.utils.set_random_seed(a.seed)
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -128,27 +137,38 @@ INIT_LR = a.lr
 epochs = a.epochs
 batch_size = a.batch
 
+if a.lr_final > 0:
+    pasos = int(np.ceil(len(train_X) / batch_size)) * epochs
+    lr = tf.keras.optimizers.schedules.CosineDecay(INIT_LR, pasos, alpha=a.lr_final / INIT_LR)
+else:
+    lr = INIT_LR
+
 model = Sequential([Input(shape=(ALTO, ANCHO, 3))])
-if a.aumento:
+reg = tf.keras.regularizers.l2(a.l2) if a.l2 > 0 else None
+if a.aumento or a.aumento_fuerte:
     # Solo actúan al entrenar; en predict/tiempo real dejan pasar la imagen igual.
     model.add(RandomFlip("horizontal"))
     model.add(RandomTranslation(0.08, 0.08, fill_mode="reflect"))
     model.add(RandomContrast(0.2))
+if a.aumento_fuerte:
+    model.add(RandomZoom(0.1, fill_mode="reflect"))
+    model.add(RandomRotation(0.05, fill_mode="reflect"))
 for i in range(a.conv):
-    model.add(Conv2D(a.filtros * 2 ** i, kernel_size=(3, 3), activation="linear", padding="same"))
+    model.add(Conv2D(a.filtros * 2 ** i, kernel_size=(3, 3), activation="linear", padding="same",
+                     kernel_regularizer=reg))
     if a.bn:
         model.add(BatchNormalization())
     model.add(LeakyReLU(negative_slope=0.1))
     model.add(MaxPooling2D((2, 2), padding="same"))
     model.add(Dropout(a.dropout))
-model.add(Flatten())
-model.add(Dense(a.dense, activation="linear"))
+model.add(GlobalAveragePooling2D() if a.gap else Flatten())
+model.add(Dense(a.dense, activation="linear", kernel_regularizer=reg))
 model.add(LeakyReLU(negative_slope=0.1))
 model.add(Dropout(a.dropout_densa))
 model.add(Dense(nClasses, activation="softmax"))
 model.summary()
 model.compile(loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=a.suavizado_etiquetas),
-              optimizer=tf.keras.optimizers.SGD(learning_rate=INIT_LR, momentum=a.momentum),
+              optimizer=tf.keras.optimizers.SGD(learning_rate=lr, momentum=a.momentum),
               metrics=["accuracy"])
 callbacks = []
 if a.paciencia > 0:
@@ -209,6 +229,10 @@ model.save(os.path.join(OUT, "modelo.keras"))
 with open(os.path.join(OUT, "test_archivos.txt"), "w") as f:
     f.write("\n".join(rutas[te]) + "\n")
 
+# Calculo la brecha con la última época; el entrenamiento se mide con dropout y aumento activos.
+train_acc_final = float(train.history["accuracy"][-1])
+val_acc_ultima = float(train.history["val_accuracy"][-1])
+brecha = train_acc_final - val_acc_ultima
 test_loss, test_acc = model.evaluate(test_X, test_Y_one_hot, verbose=0)
 pred = np.argmax(model.predict(test_X, verbose=0), axis=1)
 rep = classification_report(test_Y, pred, target_names=clases, digits=3)
@@ -218,11 +242,18 @@ with open(os.path.join(OUT, "reporte.txt"), "w") as f:
     f.write(f"{a.name}: epocas={epochs} conv={a.conv} batch={batch_size} lr={INIT_LR} dropout_conv={a.dropout} dense={a.dense} seed={a.seed} "
             f"filtros={a.filtros} bn={a.bn} momentum={a.momentum} dropout_densa={a.dropout_densa} "
             f"suavizado={a.suavizado_etiquetas} aumento={a.aumento} paciencia={a.paciencia} mejor_epoca={mejor_epoca} "
-            f"color={a.color} barras={a.barras} peso_clase={a.peso_clase or '-'}\n")
+            f"color={a.color} barras={a.barras} peso_clase={a.peso_clase or '-'} l2={a.l2} gap={a.gap} "
+            f"aumento_fuerte={a.aumento_fuerte} lr_final={a.lr_final}\n")
     f.write(f"train={len(train_X)} valid={len(valid_X)} test={len(test_X)}\n")
     f.write(f"test accuracy={test_acc:.4f} test loss={test_loss:.4f} "
-            f"tiempo={seg:.0f}s params={model.count_params()}\n\n")
+            f"tiempo={seg:.0f}s params={model.count_params()}\n")
+    f.write(f"train_acc_final={train_acc_final:.4f} val_acc_ultima={val_acc_ultima:.4f} brecha={brecha:.4f}\n\n")
     f.write(rep)
+
+with open(os.path.join(OUT, "config.json"), "w") as f:
+    json.dump({**vars(a), "parametros": model.count_params(), "test_acc": test_acc, "test_loss": test_loss,
+               "val_acc_ultima": val_acc_ultima, "train_acc_final": train_acc_final, "brecha": brecha},
+              f, indent=2, ensure_ascii=False)
 
 h = train.history
 fig, ax = plt.subplots(1, 2, figsize=(12, 4))
@@ -246,7 +277,7 @@ resumen = os.path.join(BASE, "resultados", "resumen.csv")
 COLUMNAS = ["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
             "test_acc", "test_loss", "macro_f1", "segundos", "dense", "dropout_conv", "seed", "video",
             "filtros", "bn", "momentum", "dropout_densa", "suavizado", "aumento", "paciencia", "mejor_epoca",
-            "color", "barras", "peso_clase"]
+            "color", "barras", "peso_clase", "train_acc_final", "brecha", "l2", "gap", "aumento_fuerte", "lr_final"]
 if os.path.exists(resumen):
     # Si el resumen es de antes de estas columnas, solo extiendo el encabezado.
     with open(resumen) as f:
@@ -264,7 +295,8 @@ with open(resumen, "a", newline="") as f:
                 f"{test_acc:.4f}", f"{test_loss:.4f}", f"{rep_d['macro avg']['f1-score']:.4f}", f"{seg:.0f}",
                 a.dense, a.dropout, a.seed, "", a.filtros, int(a.bn), a.momentum, a.dropout_densa,
                 a.suavizado_etiquetas, int(a.aumento), a.paciencia, mejor_epoca,
-                int(a.color), int(a.barras), a.peso_clase])
+                int(a.color), int(a.barras), a.peso_clase, f"{train_acc_final:.4f}", f"{brecha:.4f}",
+                a.l2, int(a.gap), int(a.aumento_fuerte), a.lr_final])
 
 if a.guardar:
     shutil.copy(os.path.join(OUT, "modelo.keras"), os.path.join(BASE, "modelo_catastrofes.keras"))
