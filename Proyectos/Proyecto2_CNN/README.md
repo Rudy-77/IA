@@ -9,11 +9,11 @@ entrena una sola vez; el tiempo real solo carga el modelo guardado.
 | Imagen | 40x40, gris | 28x21, color |
 | Imágenes | 35,000 (5,000 por persona) | 50,000 (10,000 por clase) |
 | Train / valid / test | 22,821 / 5,265 / 6,914 | 32,079 / 7,960 / 9,961 |
-| Modelo final | `c2_lr0.1_prep` | `r2_aum_s42` |
-| Capas Conv2D | 2 | 3 |
-| Parámetros | 223,879 | 290,629 |
-| Test accuracy | 0.9782 | 0.4903 |
-| Macro F1 en test | 0.9780 | 0.4956 |
+| Modelo final | `r6_c1_prep` | `r2_aum_s42` |
+| Capas Conv2D | 1 | 3 |
+| Parámetros | 410,183 | 290,629 |
+| Test accuracy | 0.9598 | 0.4903 |
+| Macro F1 en test | 0.9596 | 0.4956 |
 | Video de prueba | - | 4 de 5 clases con más de 60% |
 
 El detalle, las decisiones de diseño y las preguntas probables para la defensa están en

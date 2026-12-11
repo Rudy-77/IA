@@ -1,0 +1,16 @@
+r6_c1_d32_cos: epocas=100 conv=1 batch=64 lr=0.1 dropout_conv=0.3 dense=32 seed=42 filtros=32 bn=False momentum=0.0 dropout_densa=0.5 suavizado=0.0 aumento=True paciencia=0 mejor_epoca=100 color=False barras=False peso_clase=- l2=0.0 gap=False aumento_fuerte=False lr_final=0.005
+train=32079 valid=7960 test=9961
+test accuracy=0.4722 test loss=1.4245 tiempo=155s params=158789
+train_acc_final=0.6759 val_acc_ultima=0.5381 brecha=0.1379
+
+              precision    recall  f1-score   support
+
+    incendio      0.615     0.541     0.576      1998
+  inundacion      0.374     0.431     0.401      1989
+   terremoto      0.390     0.542     0.454      2000
+     tornado      0.665     0.453     0.539      1976
+     tsunami      0.441     0.393     0.415      1998
+
+    accuracy                          0.472      9961
+   macro avg      0.497     0.472     0.477      9961
+weighted avg      0.497     0.472     0.477      9961
