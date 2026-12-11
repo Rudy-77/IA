@@ -1,0 +1,8 @@
+# Solo para la inferencia local (scripts/generar.py). El entrenamiento se instala en Colab (celda C1).
+torch
+diffusers==0.43.0
+transformers
+accelerate
+peft
+safetensors
+Pillow
