@@ -39,6 +39,19 @@ p.add_argument("--split-seed", type=int, default=42,
                help="semilla de la selección y la división; la dejo fija para comparar con el mismo test")
 p.add_argument("--dropout", type=float, default=0.5, help="dropout de los bloques conv")
 p.add_argument("--dense", type=int, default=32, help="neuronas de la capa densa")
+p.add_argument("--dropout-densa", type=float, default=0.5)
+p.add_argument("--filtros", type=int, default=32, help="filtros de la primera conv; se duplican en cada capa")
+p.add_argument("--bn", action="store_true", help="BatchNormalization después de cada conv")
+p.add_argument("--momentum", type=float, default=0.0, help="momentum del SGD")
+p.add_argument("--suavizado-etiquetas", type=float, default=0.0, help="label smoothing")
+p.add_argument("--aumento", action="store_true", help="volteo, desplazamiento y contraste al entrenar")
+p.add_argument("--paciencia", type=int, default=0,
+               help="si es > 0 paro cuando val_accuracy no mejora y regreso a la mejor época")
+p.add_argument("--color", action="store_true",
+               help="al entrenar bajo saturación, cambio brillo y a veces paso a gris")
+p.add_argument("--barras", action="store_true",
+               help="al entrenar agrego a veces barras negras laterales o arriba/abajo")
+p.add_argument("--peso-clase", default="", help="pesos por clase, ej. inundacion=1.5,terremoto=0.8")
 p.add_argument("--guardar", action="store_true")
 p.add_argument("--max-por-clase", type=int, default=10000)
 a = p.parse_args()
@@ -46,7 +59,8 @@ a = p.parse_args()
 import tensorflow as tf
 from tensorflow.keras.utils import to_categorical
 from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dropout, Flatten, Dense, LeakyReLU, Input
+from tensorflow.keras.layers import (Conv2D, MaxPooling2D, Dropout, Flatten, Dense, LeakyReLU, Input,
+                                     BatchNormalization, RandomFlip, RandomTranslation, RandomContrast)
 
 tf.keras.utils.set_random_seed(a.seed)
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -115,24 +129,82 @@ epochs = a.epochs
 batch_size = a.batch
 
 model = Sequential([Input(shape=(ALTO, ANCHO, 3))])
+if a.aumento:
+    # Solo actúan al entrenar; en predict/tiempo real dejan pasar la imagen igual.
+    model.add(RandomFlip("horizontal"))
+    model.add(RandomTranslation(0.08, 0.08, fill_mode="reflect"))
+    model.add(RandomContrast(0.2))
 for i in range(a.conv):
-    model.add(Conv2D(32 * 2 ** i, kernel_size=(3, 3), activation="linear", padding="same"))
+    model.add(Conv2D(a.filtros * 2 ** i, kernel_size=(3, 3), activation="linear", padding="same"))
+    if a.bn:
+        model.add(BatchNormalization())
     model.add(LeakyReLU(negative_slope=0.1))
     model.add(MaxPooling2D((2, 2), padding="same"))
     model.add(Dropout(a.dropout))
 model.add(Flatten())
 model.add(Dense(a.dense, activation="linear"))
 model.add(LeakyReLU(negative_slope=0.1))
-model.add(Dropout(0.5))
+model.add(Dropout(a.dropout_densa))
 model.add(Dense(nClasses, activation="softmax"))
 model.summary()
-model.compile(loss="categorical_crossentropy",
-              optimizer=tf.keras.optimizers.SGD(learning_rate=INIT_LR), metrics=["accuracy"])
+model.compile(loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=a.suavizado_etiquetas),
+              optimizer=tf.keras.optimizers.SGD(learning_rate=INIT_LR, momentum=a.momentum),
+              metrics=["accuracy"])
+callbacks = []
+if a.paciencia > 0:
+    callbacks.append(tf.keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=a.paciencia,
+                                                      restore_best_weights=True))
+
+
+
+def aumentar_color(x):
+    # Así la saturación y el brillo no delatan la clase (el video es más gris que el dataset).
+    x = tf.image.adjust_saturation(x, tf.random.uniform([], 0.2, 1.3))
+    x = tf.image.adjust_brightness(x, tf.random.uniform([], -0.15, 0.15))
+    gris = tf.image.grayscale_to_rgb(tf.image.rgb_to_grayscale(x))
+    x = tf.where(tf.random.uniform([]) < 0.2, gris, x)
+    return tf.clip_by_value(x, 0.0, 1.0)
+
+
+def aumentar_barras(x):
+    # Videos verticales o con franjas negras salen en todas las clases, no solo en terremoto.
+    r = tf.random.uniform([])
+    lado = tf.random.uniform([], 0.05, 0.3)
+    cols = tf.range(ANCHO, dtype=tf.float32) / ANCHO
+    filas = tf.range(ALTO, dtype=tf.float32) / ALTO
+    m_cols = tf.cast((cols >= lado) & (cols < 1 - lado), tf.float32)[None, :, None] * tf.ones([ALTO, 1, 1])
+    m_filas = tf.cast((filas >= lado) & (filas < 1 - lado), tf.float32)[:, None, None] * tf.ones([1, ANCHO, 1])
+    mascara = tf.where(r < 0.2, m_cols, tf.where(r < 0.3, m_filas, tf.ones([ALTO, ANCHO, 1])))
+    return x * mascara
+
+
+pesos = None
+if a.peso_clase:
+    pesos = {i: 1.0 for i in range(nClasses)}
+    for par in a.peso_clase.split(","):
+        nombre, valor = par.split("=")
+        pesos[clases.index(nombre.strip())] = float(valor)
+    print("pesos por clase:", pesos)
+
+if a.color or a.barras:
+    def aumentar(x, etiqueta):
+        if a.color:
+            x = aumentar_color(x)
+        if a.barras:
+            x = aumentar_barras(x)
+        return x, etiqueta
+    datos = (tf.data.Dataset.from_tensor_slices((train_X, train_label))
+             .shuffle(len(train_X), seed=a.seed).map(aumentar, num_parallel_calls=tf.data.AUTOTUNE)
+             .batch(batch_size).prefetch(tf.data.AUTOTUNE))
+    ajuste = dict(x=datos)
+else:
+    ajuste = dict(x=train_X, y=train_label, batch_size=batch_size)
 
 t0 = time.time()
-train = model.fit(train_X, train_label, batch_size=batch_size, epochs=epochs, verbose=2,
-                  validation_data=(valid_X, valid_label))
+train = model.fit(**ajuste, epochs=epochs, verbose=2, class_weight=pesos,
+                  validation_data=(valid_X, valid_label), callbacks=callbacks)
 seg = time.time() - t0
+mejor_epoca = int(np.argmax(train.history["val_accuracy"])) + 1 if a.paciencia > 0 else epochs
 model.save(os.path.join(OUT, "modelo.keras"))
 with open(os.path.join(OUT, "test_archivos.txt"), "w") as f:
     f.write("\n".join(rutas[te]) + "\n")
@@ -143,7 +215,10 @@ rep = classification_report(test_Y, pred, target_names=clases, digits=3)
 rep_d = classification_report(test_Y, pred, target_names=clases, output_dict=True)
 print(rep)
 with open(os.path.join(OUT, "reporte.txt"), "w") as f:
-    f.write(f"{a.name}: epocas={epochs} conv={a.conv} batch={batch_size} lr={INIT_LR} dropout_conv={a.dropout} dense={a.dense} seed={a.seed}\n")
+    f.write(f"{a.name}: epocas={epochs} conv={a.conv} batch={batch_size} lr={INIT_LR} dropout_conv={a.dropout} dense={a.dense} seed={a.seed} "
+            f"filtros={a.filtros} bn={a.bn} momentum={a.momentum} dropout_densa={a.dropout_densa} "
+            f"suavizado={a.suavizado_etiquetas} aumento={a.aumento} paciencia={a.paciencia} mejor_epoca={mejor_epoca} "
+            f"color={a.color} barras={a.barras} peso_clase={a.peso_clase or '-'}\n")
     f.write(f"train={len(train_X)} valid={len(valid_X)} test={len(test_X)}\n")
     f.write(f"test accuracy={test_acc:.4f} test loss={test_loss:.4f} "
             f"tiempo={seg:.0f}s params={model.count_params()}\n\n")
@@ -169,7 +244,9 @@ fig.tight_layout(); fig.savefig(os.path.join(OUT, "matriz_confusion.png"), dpi=1
 resumen = os.path.join(BASE, "resultados", "resumen.csv")
 # La columna video la llena evaluar_video.py.
 COLUMNAS = ["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
-            "test_acc", "test_loss", "macro_f1", "segundos", "dense", "dropout_conv", "seed", "video"]
+            "test_acc", "test_loss", "macro_f1", "segundos", "dense", "dropout_conv", "seed", "video",
+            "filtros", "bn", "momentum", "dropout_densa", "suavizado", "aumento", "paciencia", "mejor_epoca",
+            "color", "barras", "peso_clase"]
 if os.path.exists(resumen):
     # Si el resumen es de antes de estas columnas, solo extiendo el encabezado.
     with open(resumen) as f:
@@ -182,9 +259,12 @@ with open(resumen, "a", newline="") as f:
     w = csv.writer(f)
     if os.path.getsize(resumen) == 0:
         w.writerow(COLUMNAS)
-    w.writerow([a.name, INIT_LR, a.conv, epochs, model.count_params(), f"{h['val_accuracy'][-1]:.4f}",
+    val_final = max(h["val_accuracy"]) if a.paciencia > 0 else h["val_accuracy"][-1]
+    w.writerow([a.name, INIT_LR, a.conv, epochs, model.count_params(), f"{val_final:.4f}",
                 f"{test_acc:.4f}", f"{test_loss:.4f}", f"{rep_d['macro avg']['f1-score']:.4f}", f"{seg:.0f}",
-                a.dense, a.dropout, a.seed, ""])
+                a.dense, a.dropout, a.seed, "", a.filtros, int(a.bn), a.momentum, a.dropout_densa,
+                a.suavizado_etiquetas, int(a.aumento), a.paciencia, mejor_epoca,
+                int(a.color), int(a.barras), a.peso_clase])
 
 if a.guardar:
     shutil.copy(os.path.join(OUT, "modelo.keras"), os.path.join(BASE, "modelo_catastrofes.keras"))
