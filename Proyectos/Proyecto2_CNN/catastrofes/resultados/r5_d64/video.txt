@@ -1,0 +1,93 @@
+r5_d64 | promedio=45 umbral=0.5
+clase        mostrada_correcta  argmax_correcta
+incendio                  100%             100%
+tsunami                    17%              51%
+tornado                    45%              87%
+inundacion                  0%               0%
+terremoto                  22%              23%
+clases > 60%: 1/5 (el proyecto pide mínimo 3)
+
+videos_nuevos (promedio de todos sus frames):
+  inundacion  -gFGMpmIbm0  no visto -> terremoto  48% X
+  inundacion  -kdf7U0nA3w  visto    -> inundacion 94% OK
+  inundacion  0aK_tHFZvlQ  visto    -> tornado    63% X
+  inundacion  3SnuO1sOHCw  visto    -> inundacion 96% OK
+  inundacion  4sI_ClV9ZJk  no visto -> terremoto  56% X
+  inundacion  6zSt-gZdePs  visto    -> inundacion 89% OK
+  inundacion  AEekjevqdAM  visto    -> tsunami    39% X
+  inundacion  EXhE_VEJdMY  visto    -> inundacion 96% OK
+  inundacion  H2W7LbalaN0  visto    -> inundacion 67% OK
+  inundacion  IWQRXA6vBN0  visto    -> inundacion 69% OK
+  inundacion  MChe0ltPdzQ  visto    -> inundacion 62% OK
+  inundacion  T1PTijqMX0E  visto    -> inundacion 59% OK
+  inundacion  THMkzr09O-A  visto    -> inundacion 45% OK
+  inundacion  V4lN1owLLhM  visto    -> inundacion 79% OK
+  inundacion  b3Ry5qZVbz8  visto    -> terremoto  58% X
+  inundacion  b_UeKswCr48  visto    -> inundacion 48% OK
+  inundacion  ctIac2YcF_Y  visto    -> inundacion 96% OK
+  inundacion  cxDOZ7zIXv8  visto    -> terremoto  49% X
+  inundacion  eMVvh41Twmo  visto    -> inundacion 91% OK
+  inundacion  hLHfUFrhdR4  visto    -> inundacion 49% OK
+  inundacion  lKa6ECPbJW0  visto    -> inundacion 98% OK
+  inundacion  oVMZF6knVg0  visto    -> inundacion 73% OK
+  inundacion  rGDquqQhA6A  no visto -> terremoto  46% X
+  inundacion  sM15d3TD6Ws  visto    -> inundacion 97% OK
+  inundacion  utxk5RMf83c  visto    -> inundacion 57% OK
+  inundacion  wj7WnkgjhM0  no visto -> terremoto  61% X
+  terremoto   1IaoA_Ly9vo  no visto -> terremoto  54% OK
+  terremoto   2DGrF747vSI  visto    -> terremoto  86% OK
+  terremoto   2zvdz0AbQ2Y  visto    -> terremoto  100% OK
+  terremoto   4ZeZxVp6gjc  visto    -> terremoto  100% OK
+  terremoto   AVeDI9_88HI  no visto -> terremoto  51% OK
+  terremoto   BCRbT_pN340  no visto -> terremoto  66% OK
+  terremoto   EPGP1frYAg4  visto    -> terremoto  90% OK
+  terremoto   EXJKaQF0Rzw  visto    -> terremoto  68% OK
+  terremoto   Ihc7-M285qU  visto    -> terremoto  96% OK
+  terremoto   JEtrRKzoCeg  visto    -> terremoto  43% OK
+  terremoto   MM3PToqEPhQ  visto    -> inundacion 38% X
+  terremoto   ORgA2MuTRbc  visto    -> terremoto  83% OK
+  terremoto   Oog8bKv6y0E  visto    -> terremoto  83% OK
+  terremoto   RQYEoU6w6p8  visto    -> terremoto  88% OK
+  terremoto   RkXbHjSKxKw  visto    -> terremoto  86% OK
+  terremoto   SqGVwynhe1I  visto    -> terremoto  85% OK
+  terremoto   WwIw1-voHKQ  visto    -> inundacion 31% X
+  terremoto   WyQAKGHCMzQ  no visto -> terremoto  45% OK
+  terremoto   Y8LAmne-K-A  visto    -> terremoto  88% OK
+  terremoto   ZjtpldwveGA  visto    -> terremoto  97% OK
+  terremoto   fBShRLxVZpA  no visto -> incendio   43% X
+  terremoto   hTf3xrrYNas  visto    -> terremoto  97% OK
+  terremoto   hbSCv6fpzM8  visto    -> terremoto  84% OK
+  terremoto   k7iilssrjbc  visto    -> terremoto  92% OK
+  terremoto   mLANiJhwj5Q  visto    -> terremoto  42% OK
+  terremoto   nJOZxFJtE8g  visto    -> terremoto  95% OK
+  terremoto   nTzjJfYLamk  visto    -> terremoto  52% OK
+  terremoto   sfmaJTwFP24  visto    -> terremoto  78% OK
+  terremoto   z06bGpw7Vmo  visto    -> terremoto  81% OK
+  tsunami     05fRwBn_0jo  visto    -> tsunami    95% OK
+  tsunami     1ZRF4Et2Vo0  visto    -> tsunami    99% OK
+  tsunami     6DyVAFXfeBk  visto    -> inundacion 28% X
+  tsunami     7GVFMDOwmIM  visto    -> tsunami    90% OK
+  tsunami     EqzJ5FBbUjM  visto    -> tsunami    36% OK
+  tsunami     FrNY910-qWM  visto    -> tsunami    74% OK
+  tsunami     GYdg6CoRfQg  no visto -> tsunami    28% OK
+  tsunami     IFzXB2dKgcU  visto    -> tsunami    82% OK
+  tsunami     JtTBskPGeq4  no visto -> inundacion 68% X
+  tsunami     PZFDiY2X5oE  visto    -> inundacion 49% X
+  tsunami     T7r6ex4WnkQ  visto    -> tsunami    67% OK
+  tsunami     Tixqfg_QZYI  visto    -> tsunami    76% OK
+  tsunami     UfYgMHjfJ-I  no visto -> terremoto  91% X
+  tsunami     VIs7QM3dMQ0  no visto -> tsunami    40% OK
+  tsunami     Wc8o-GRaP3Y  visto    -> tsunami    95% OK
+  tsunami     XbSO78WdkwM  no visto -> tsunami    33% OK
+  tsunami     YDJ8Xy_ley8  visto    -> tsunami    76% OK
+  tsunami     YxphzcL_dZI  visto    -> tsunami    64% OK
+  tsunami     ZmUHMKZu7xY  no visto -> inundacion 56% X
+  tsunami     ZngzR7Qd2O0  no visto -> tsunami    38% OK
+  tsunami     hPeW3MEHkVM  visto    -> tsunami    55% OK
+  tsunami     k4w27IczOTk  visto    -> tsunami    94% OK
+  tsunami     nUJeHnqXqtw  visto    -> tsunami    73% OK
+  tsunami     oWzdgBNfhQU  visto    -> tsunami    69% OK
+  tsunami     rNQ7nLdUNAs  visto    -> tsunami    70% OK
+  tsunami     tWEvxLmtxZU  visto    -> tsunami    90% OK
+acierto por video no visto: 50% (8/16) | inundacion 0% (0/4), terremoto 80% (4/5), tsunami 57% (4/7)
+acierto por video visto al entrenar: 88% (57/65)

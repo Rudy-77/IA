@@ -296,7 +296,7 @@ Primero separé 80/20 entre entrenamiento y prueba, y después 80/20 del entrena
 | 5 | Un cambio a la vez, con early stopping (paciencia de 20 épocas) | aumento: test 0.5009 |
 | 6 | Aumento con 3 semillas | semilla 42: test 0.4903 y 4/5 en video |
 | 7 | Color, barras negras y peso extra a inundación | ninguno mejora |
-| 8 | Reducir el sobreajuste: L2, GAP, aumento fuerte, lr con coseno, dropout 0.4 y la mezcla GAP + coseno | ninguno cumple el criterio; el modelo final no cambia |
+| 8 | Reducir el sobreajuste: L2, GAP, aumento fuerte, lr con coseno, dropout 0.4, GAP + coseno, densa de 32 y 64 y 1 sola capa conv | ninguno cumple el criterio; el modelo final no cambia |
 
 **Un cambio a la vez** (3 capas, densa de 128, lr 0.1, con early stopping):
 
@@ -326,11 +326,17 @@ Primero separé 80/20 entre entrenamiento y prueba, y después 80/20 del entrena
 | GAP + coseno, semilla 42 | 0.5070 | 0.4794 | 0.3022 | 2/5 |
 | GAP + coseno, semilla 1 | 0.4942 | 0.4906 | 0.3119 | 2/5 |
 | GAP + coseno, semilla 2 | 0.4677 | 0.4516 | 0.3333 | 1/5 |
+| Densa de 32 (142,597 parámetros) | 0.5281 | 0.4857 | 0.2485 | 3/5 |
+| Densa de 64 (191,941 parámetros) | 0.5161 | 0.4845 | 0.2811 | 1/5 |
+| 1 sola capa conv (632,453 parámetros) | 0.5180 | 0.4805 | 0.2291 | 1/5 |
 
 Criterio para reemplazar el modelo: al menos 3/5 en el video, brecha claramente menor y validación igual o mayor. Ninguno lo cumple:
 - **GAP y coseno** igualan la validación y dan 3/5, pero la brecha casi no baja con GAP (0.2757) y sube con coseno (0.2961).
 - **L2 1e-3** es el que más baja la brecha (0.2475), pero pierde validación (0.5011) y test (0.4374).
 - **La mezcla GAP + coseno** empeora: validación menor, brecha mayor en las tres semillas y 2/5, 2/5 y 1/5 en el video.
+- **Densa de 32** baja la brecha a 0.2485 y da 3/5, pero la validación queda en 0.5281, un poco menos que 0.5296, y tornado y terremoto pasan con apenas 61 %. Con una sola semilla no distingo esa diferencia de la variación normal.
+- **Densa de 64** empeora: validación 0.5161 y 1/5 en el video.
+- **1 sola capa conv** tiene la brecha más baja (0.2291), pero porque aprende menos (entrenamiento 0.7471, validación 0.5180). En el video solo pasa incendio (1/5) y en los videos nuevos acierta 38 %.
 - Por eso `r2_aum_s42` se queda como modelo final. Con la base de 0.2873 de brecha, ninguna técnica la resolvió: lo que falta son videos más variados.
 
 **La semilla:**
@@ -475,6 +481,8 @@ Con las curvas de `resultados/<experimento>/curvas.png`:
 - **Coseno:** el lr baja poco a poco y da pasos más pequeños al final. La validación subió a 0.5345, pero la brecha subió a 0.2961.
 - **Dropout de 0.4:** brecha 0.2725, con validación 0.5044. No cumple el criterio.
 - **GAP + coseno juntos:** empeoró en las tres semillas (brecha de 0.3022 a 0.3333).
+- **Menos neuronas:** una densa de 32 baja la brecha a 0.2485 con 142,597 parámetros, pero la validación queda un poco por debajo de la base. Con 64 empeora.
+- **Una sola capa conv:** baja la brecha a 0.2291, pero el modelo aprende menos y falla el video (1/5).
 Ninguna cumplió el criterio, así que dejé el modelo final como estaba.
 
 **¿Qué falla y qué harías?**
