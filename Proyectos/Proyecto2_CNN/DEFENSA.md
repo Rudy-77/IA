@@ -5,7 +5,7 @@ Los números de este documento salen de `caras/resultados/resumen.csv`, `catastr
 ## Resumen en 30 segundos
 
 Hice dos **redes neuronales convolucionales (CNN)** desde cero con Keras, siguiendo la estructura de la actividad Sports:
-- **Caras:** reconoce a 7 personas en rostros de 40×40 en gris. Haar Cascade encuentra la cara y la CNN dice de quién es. En prueba acierta el **96.0 %**.
+- **Caras:** reconoce a 7 personas en rostros de 40×40 en gris. Haar Cascade encuentra la cara y la CNN dice de quién es. En prueba acierta el **97.8 %**.
 - **Catástrofes:** reconoce 5 catástrofes viendo el frame completo reducido a 28×21 a color. Por imagen acierta el **49 %** en videos que nunca vio, pero en el video del profe reconoce **4 de 5 clases** más del 60 % del tiempo; el proyecto pide 3.
 
 La decisión más importante: separé entrenamiento y prueba **por video**, para que el porcentaje mida qué tan bien reconoce videos nuevos y no frames repetidos.
@@ -19,7 +19,7 @@ La decisión más importante: separé entrenamiento y prueba **por video**, para
 | | Caras | Catástrofes |
 |---|---|---|
 | Dónde se define | `caras/entrenar_caras.py`: el `Sequential` con el ciclo de `Conv2D` | `catastrofes/entrenar_catastrofes.py`: lo mismo, con capas de aumento al inicio |
-| Modelo entrenado que usa el tiempo real | `caras/modelo_caras.keras` (es `resultados/r6_c1_prep/modelo.keras`) | `catastrofes/modelo_catastrofes.keras` (es `resultados/r2_aum_s42/modelo.keras`) |
+| Modelo entrenado que usa el tiempo real | `caras/modelo_caras.keras` (es `resultados/c2_lr0.1_prep/modelo.keras`) | `catastrofes/modelo_catastrofes.keras` (es `resultados/r2_aum_s42/modelo.keras`) |
 | Clases | `caras/clases_caras.txt` y `modelo_caras.json` (que además dice si usa `prep`) | `catastrofes/clases_catastrofes.txt` |
 | Preprocesado | `comun.py`: `preparar_cara` | `comun.py`: `preparar_escena` |
 | Notebook | `caras/caras.ipynb` | `catastrofes/catastrofes.ipynb` |
@@ -30,10 +30,10 @@ Los programas de tiempo real solo hacen `load_model`: **nunca vuelven a entrenar
 
 | | Caras | Catástrofes |
 |---|---|---|
-| Capas `Conv2D` | **1** (32 filtros) | **3** (32, 64 y 128 filtros) |
+| Capas `Conv2D` | **2** (32 y 64 filtros) | **3** (32, 64 y 128 filtros) |
 | Capa densa oculta | **32 neuronas** | **128 neuronas** |
 | Capa de salida | **7 neuronas** (softmax) | **5 neuronas** (softmax) |
-| Parámetros totales | 410,183 | 290,629 |
+| Parámetros totales | 223,879 | 290,629 |
 
 En una capa convolucional, el equivalente a las "neuronas" son los **filtros**: cada filtro es un detector que se aplica en toda la imagen. Las secciones 4.1 y 4.2 tienen el detalle capa por capa.
 
@@ -96,7 +96,7 @@ En una capa convolucional, el equivalente a las "neuronas" son los **filtros**: 
 
 ### 2.7 Flatten, capa densa y softmax
 
-- **Flatten:** convierte el último mapa (alto × ancho × filtros) en una fila de números. En caras, 20 × 20 × 32 = 12,800 números.
+- **Flatten:** convierte el último mapa (alto × ancho × filtros) en una fila de números. En caras, 10 × 10 × 64 = 6,400 números.
 - **Capa densa:** combina todas esas características, como un MLP, para decidir qué combinación corresponde a cada clase. Aquí está la mayoría de los parámetros.
 - **Softmax:** convierte las salidas en probabilidades que suman 1. Ejemplo: `[0.10, 0.05, 0.85]` quiere decir que la red elige la tercera clase con 85 % de confianza.
 
@@ -187,7 +187,7 @@ Consiste en crear variaciones de las imágenes (voltear, desplazar, cambiar el c
 - Parámetros de una `Dense` = entradas × neuronas + neuronas.
 - `MaxPooling` y `Dropout` no tienen parámetros.
 
-### 4.1 Caras (`r6_c1_prep`)
+### 4.1 Caras (`c2_lr0.1_prep`)
 
 | Capa | Forma de salida | Parámetros | Cálculo |
 |---|---|---|---|
@@ -195,15 +195,16 @@ Consiste en crear variaciones de las imágenes (voltear, desplazar, cambiar el c
 | Conv2D 32 filtros 3×3, same + LeakyReLU | 40 × 40 × 32 | 320 | 3·3·1·32 + 32 |
 | MaxPooling 2×2 | 20 × 20 × 32 | 0 | |
 | Dropout 0.5 | 20 × 20 × 32 | 0 | |
-| Flatten | 12,800 | 0 | 20·20·32 |
-| Dense 32 + LeakyReLU | 32 | 409,632 | 12,800·32 + 32 |
+| Conv2D 64 filtros 3×3, same + LeakyReLU | 20 × 20 × 64 | 18,496 | 3·3·32·64 + 64 |
+| MaxPooling 2×2 | 10 × 10 × 64 | 0 | |
+| Dropout 0.5 | 10 × 10 × 64 | 0 | |
+| Flatten | 6,400 | 0 | 10·10·64 |
+| Dense 32 + LeakyReLU | 32 | 204,832 | 6,400·32 + 32 |
 | Dropout 0.5 | 32 | 0 | |
 | Dense 7 + softmax | 7 | 231 | 32·7 + 7 |
-| **Total** | | **410,183** | |
+| **Total** | | **223,879** | |
 
-El 99.9 % de los parámetros está en la capa densa, porque recibe 12,800 valores. Con **Global Average Pooling** (un promedio por filtro, 32 valores) en lugar de Flatten, esa capa pasaría a 1,056 parámetros; no lo usé para mantener la estructura de Sports.
-
-**Por qué 1 capa en caras:** decidí dejar una sola capa conv en caras. Con 2 capas el test era 0.9782 (`c2_lr0.1_prep`); con 1 capa baja a 0.9598. Entrena en 25 s, y a cambio pierdo 1.8 puntos de test.
+El 91 % de los parámetros está en la capa densa, porque recibe 6,400 valores. Con **Global Average Pooling** (un promedio por filtro, 64 valores) en lugar de Flatten, esa capa pasaría a 2,080 parámetros; no lo usé para mantener la estructura de Sports.
 
 ### 4.2 Catástrofes (`r2_aum_s42`)
 
@@ -223,7 +224,7 @@ El 99.9 % de los parámetros está en la capa densa, porque recibe 12,800 valore
 | Dense 5 + softmax | 5 | 645 | 128·5 + 5 |
 | **Total** | | **290,629** | |
 
-**Por qué 3 capas aquí y 1 en caras:** catástrofes es más difícil; la escena completa tiene más variedad que una cara centrada, así que necesita detectores más compuestos. Con 3 capas, la imagen de 21×28 queda en 3×4, y una cuarta capa ya no tendría espacio. En caras dejé una sola capa (sección 7.1).
+**Por qué 3 capas aquí y 2 en caras:** catástrofes es más difícil; la escena completa tiene más variedad que una cara centrada, así que necesita detectores más compuestos. Con 3 capas, la imagen de 21×28 queda en 3×4, y una cuarta capa ya no tendría espacio. En caras la tercera capa no mejoró (sección 7.1).
 
 **Por qué la densa de 128 en catástrofes:** con 32 neuronas la red tenía poca capacidad para separar 5 escenas parecidas. La idea vino de un compañero; con nuestros datos no subió el test por imagen, pero fue la que logró pasar clases en el video.
 
@@ -274,14 +275,13 @@ Primero separé 80/20 entre entrenamiento y prueba, y después 80/20 del entrena
 | 1 capa, lr 0.3 | 0.9257 | 0.9609 | 0.9609 |
 | **2 capas, lr 0.1** | 0.9548 | **0.9800** | 0.9800 |
 | 3 capas, lr 0.1 | 0.9595 | 0.9708 | 0.9705 |
-| 2 capas, lr 0.1 + prep | **0.9673** | 0.9782 | 0.9780 |
-| 1 capa, lr 0.1 + prep (**final**) | 0.9385 | 0.9598 | 0.9596 |
+| 2 capas, lr 0.1 + prep (**final**) | **0.9673** | 0.9782 | 0.9780 |
+| 1 capa, lr 0.1 + prep (probada después) | 0.9385 | 0.9598 | 0.9596 |
 
 - **Método:** primero ajusté el learning rate con una sola capa y después agregué capas, cambiando una cosa a la vez.
 - **El learning rate importa mucho:** con 0.001 la red avanza muy poco en 20 épocas; con 0.1 llega a 0.94 de validación; con 0.3 los pasos ya son demasiado grandes.
 - **Capas:** la segunda capa mejora y la tercera no. Una red más profunda de lo necesario solo agrega parámetros.
-- **Por qué el final tiene 1 capa:** lo decidí yo, aceptando una exactitud menor. La red de 1 capa con `prep` queda 0.0184 abajo de la de 2 capas en test (0.9598 contra 0.9782) y 0.0288 abajo en validación (0.9385 contra 0.9673). La de 2 capas con `prep` es la mejor opción si se busca exactitud.
-- **Por qué el modelo lleva `prep`, comparando las dos de 2 capas (test 0.002 menor):**
+- **Por qué el final lleva `prep` si su test es 0.002 menor:**
   - Elegí con la **validación**, que con prep sube de 0.9548 a 0.9673.
   - La diferencia de test (0.9800 contra 0.9782) es menor que la variación normal entre entrenamientos.
   - El beneficio de prep es la robustez ante cambios de luz, algo que el test (tomado en las mismas condiciones) no mide.
@@ -355,23 +355,23 @@ Criterio para reemplazar el modelo: al menos 3/5 en el video, brecha claramente 
 
 ## 8. Resultados
 
-### 8.1 Caras: test accuracy 0.9598, macro F1 0.9596
+### 8.1 Caras: test accuracy 0.9782, macro F1 0.9780
 
 | Persona | Precisión | Recall | F1 |
 |---|---|---|---|
-| cesare | 0.978 | 0.998 | 0.988 |
-| joseT | 0.976 | 0.965 | 0.970 |
-| kike | 0.978 | 0.963 | 0.970 |
-| liz | 0.960 | 0.883 | 0.920 |
-| pau | 0.978 | 0.923 | 0.950 |
-| tony | 0.871 | 0.998 | 0.930 |
-| vegueta | 0.993 | 0.983 | 0.988 |
+| cesare | 0.985 | 0.998 | 0.992 |
+| joseT | 0.994 | 0.973 | 0.983 |
+| kike | 0.981 | 0.978 | 0.979 |
+| liz | 0.964 | 0.963 | 0.963 |
+| pau | 0.979 | 0.944 | 0.961 |
+| tony | 0.950 | 0.997 | 0.973 |
+| vegueta | 0.996 | 0.993 | 0.994 |
 
 - **Precisión:** de las veces que la red dijo "pau", cuántas eran pau.
 - **Recall:** de las caras de pau, cuántas reconoció.
 - **F1:** combina las dos en un número.
 - **Macro F1:** el promedio de F1 de todas las clases, donde cada clase pesa lo mismo.
-- La peor persona (liz) tiene 0.920 de F1. Tony tiene la precisión más baja (0.871): la red le atribuye caras de otros.
+- La peor persona (pau) tiene 0.961 de F1.
 
 ### 8.2 Catástrofes: test accuracy 0.4903, macro F1 0.4956
 
@@ -467,7 +467,7 @@ No. Las capas aleatorias solo actúan al entrenar, y las imágenes aumentadas se
 
 **¿Cómo sabes si hay sobreajuste?**
 Con las curvas de `resultados/<experimento>/curvas.png`:
-- **Caras:** entrenamiento y validación suben juntas y terminan casi iguales (0.9537 y 0.9385, con dropout activo en el entrenamiento). La brecha es de 0.015, mucho menor que la de catástrofes.
+- **Caras:** entrenamiento y validación suben juntas y terminan casi iguales (0.96 y 0.967). No hay sobreajuste.
 - **Catástrofes: sí hay sobreajuste, y es claro.** El entrenamiento llega a 0.82, la validación se queda en ~0.53 desde la época 20, y la pérdida de validación empieza a subir desde la época 5. La red aprende detalles de los videos de entrenamiento que no sirven para videos nuevos.
 
 **Entonces, ¿por qué entrenar 100 épocas en catástrofes?**
@@ -498,7 +498,7 @@ Nada lo corrigió. Lo que falta son datos: más videos de inundación urbana con
 **¿Por qué es confiable el resultado de caras?**
 - Son 7 personas con 5,000 imágenes cada una.
 - La separación deja los videos de un solo lado.
-- Llega a 96.0 % de test y el F1 más bajo es 0.920 (liz).
+- Llega a 97.8 % de test y el F1 más bajo es 0.961.
 
 Lo que no mide el test es un cambio fuerte de luz; para eso sirven `prep` y la prueba con cámara en vivo.
 
