@@ -1,0 +1,10 @@
+torch
+torchvision
+git+https://github.com/huggingface/diffusers
+transformers
+accelerate
+safetensors
+sentencepiece
+protobuf
+pillow
+huggingface_hub

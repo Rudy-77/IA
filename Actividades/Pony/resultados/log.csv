@@ -1,0 +1,5 @@
+modelo,prompt,semilla,pasos,carga_s,generacion_s,archivo
+flux2-klein-4b,make the horse blue with a silver mane,42,4,362.6,22.4,flux2klein_make_the_horse_blue_with_a_silver_mane_42.png
+flux2-klein-4b,make the horse pink  with a silver mane,42,4,12.4,20.4,flux2klein_make_the_horse_pink_with_a_silver_mane_42.png
+flux2-klein-4b,make the horse pink  with a golden  mane,42,4,9.2,21.5,flux2klein_make_the_horse_pink_with_a_golden_mane_42.png
+flux2-klein-4b,turn this logo into a watercolor painting,7,4,9.9,19.1,flux2klein_turn_this_logo_into_a_watercolor_paintin_7.png
