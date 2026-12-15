@@ -41,6 +41,18 @@ Conclusión: el LoRA sí cambia el estilo, pero el cambio es **moderado**, no ra
 
 Experimento opcional (300 vs 700 pasos, o rank 4 vs 8): no lo hice.
 
+### Comparación con prompts del dataset
+
+Usé como prompt el caption de imágenes del dataset (misma seed 42 y 30 pasos, sin y con LoRA). Elegí 4 ejemplos donde la diferencia se aprecia bien. Como el LoRA se entrenó con esos mismos captions, esto muestra cuánto aprendió el estilo, no cómo generaliza. Las 56 láminas, con la imagen original, están en `resultados/comparacion_dataset/` (se regeneran con `python scripts/comparar_dataset.py`).
+
+![Comparación bb01](resultados/comparacion_bb01.png)
+
+![Comparación bb04](resultados/comparacion_bb04.png)
+
+![Comparación bb21](resultados/comparacion_bb21.png)
+
+![Comparación bb25](resultados/comparacion_bb25.png)
+
 ## 3. Respuestas a las preguntas para pensar
 
 **1. Si tu LoRA de LLM cambia el tono de un tutor, ¿qué sería el análogo visual en este tutorial?**
