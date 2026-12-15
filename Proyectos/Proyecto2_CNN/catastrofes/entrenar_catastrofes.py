@@ -73,7 +73,6 @@ from tensorflow.keras.layers import (Conv2D, MaxPooling2D, Dropout, Flatten, Den
 
 tf.keras.utils.set_random_seed(a.seed)
 BASE = os.path.dirname(os.path.abspath(__file__))
-# Orden de preferencia al llenar cada clase: videos nuevos, mis originales y al final el aumento.
 CARPETAS = [os.path.join(BASE, d) for d in ("dataset_videos", "dataset", "dataset_extra")]
 OUT = os.path.join(BASE, "resultados", a.name)
 ANCHO, ALTO = ESCENA
@@ -81,8 +80,6 @@ os.makedirs(OUT, exist_ok=True)
 
 
 def grupo(nombre):
-    # Agrupo por video de origen (<clase>_<video>_<frame>) para que cuadros del
-    # mismo video no queden en entrenamiento y prueba. Una aumentada va con su original.
     nombre = re.sub(r"^aug_\d+__", "", os.path.splitext(nombre)[0])
     return nombre.split("_", 1)[1].rsplit("_", 1)[0]
 
@@ -116,9 +113,6 @@ grupos = np.array(grupos)
 rutas = np.array(rutas)
 nClasses = len(clases)
 print("Clases:", dict(enumerate(clases)), "| imágenes:", len(X))
-
-# 80/20 entrenamiento/prueba y luego 80/20 entrenamiento/validación. Uso un
-# pliegue de 5 por grupos (videos), así cada clase conserva su proporción.
 sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=a.split_seed)
 tr, te = next(sgkf.split(X, y, grupos))
 train_X, test_X, train_Y, test_Y = X[tr], X[te], y[tr], y[te]
@@ -146,7 +140,6 @@ else:
 model = Sequential([Input(shape=(ALTO, ANCHO, 3))])
 reg = tf.keras.regularizers.l2(a.l2) if a.l2 > 0 else None
 if a.aumento or a.aumento_fuerte:
-    # Solo actúan al entrenar; en predict/tiempo real dejan pasar la imagen igual.
     model.add(RandomFlip("horizontal"))
     model.add(RandomTranslation(0.08, 0.08, fill_mode="reflect"))
     model.add(RandomContrast(0.2))
@@ -178,7 +171,6 @@ if a.paciencia > 0:
 
 
 def aumentar_color(x):
-    # Así la saturación y el brillo no delatan la clase (el video es más gris que el dataset).
     x = tf.image.adjust_saturation(x, tf.random.uniform([], 0.2, 1.3))
     x = tf.image.adjust_brightness(x, tf.random.uniform([], -0.15, 0.15))
     gris = tf.image.grayscale_to_rgb(tf.image.rgb_to_grayscale(x))
@@ -187,7 +179,6 @@ def aumentar_color(x):
 
 
 def aumentar_barras(x):
-    # Videos verticales o con franjas negras salen en todas las clases, no solo en terremoto.
     r = tf.random.uniform([])
     lado = tf.random.uniform([], 0.05, 0.3)
     cols = tf.range(ANCHO, dtype=tf.float32) / ANCHO
@@ -228,8 +219,6 @@ mejor_epoca = int(np.argmax(train.history["val_accuracy"])) + 1 if a.paciencia >
 model.save(os.path.join(OUT, "modelo.keras"))
 with open(os.path.join(OUT, "test_archivos.txt"), "w") as f:
     f.write("\n".join(rutas[te]) + "\n")
-
-# Calculo la brecha con la última época; el entrenamiento se mide con dropout y aumento activos.
 train_acc_final = float(train.history["accuracy"][-1])
 val_acc_ultima = float(train.history["val_accuracy"][-1])
 brecha = train_acc_final - val_acc_ultima
@@ -273,13 +262,11 @@ ax.set_title("Matriz de confusión (filas = real)")
 fig.tight_layout(); fig.savefig(os.path.join(OUT, "matriz_confusion.png"), dpi=110); plt.close(fig)
 
 resumen = os.path.join(BASE, "resultados", "resumen.csv")
-# La columna video la llena evaluar_video.py.
 COLUMNAS = ["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
             "test_acc", "test_loss", "macro_f1", "segundos", "dense", "dropout_conv", "seed", "video",
             "filtros", "bn", "momentum", "dropout_densa", "suavizado", "aumento", "paciencia", "mejor_epoca",
             "color", "barras", "peso_clase", "train_acc_final", "brecha", "l2", "gap", "aumento_fuerte", "lr_final"]
 if os.path.exists(resumen):
-    # Si el resumen es de antes de estas columnas, solo extiendo el encabezado.
     with open(resumen) as f:
         filas = list(csv.reader(f))
     if filas and filas[0] != COLUMNAS:

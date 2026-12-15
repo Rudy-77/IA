@@ -56,13 +56,11 @@ os.makedirs(OUT, exist_ok=True)
 
 
 def grupo(nombre):
-    # Agrupo imágenes cercanas en el tiempo para que no queden casi iguales en
-    # entrenamiento y prueba. Una aumentada va con la foto de la que salió.
     nombre = re.sub(r"^aug_\d+__", "", os.path.splitext(nombre)[0])
     base, num = nombre.rsplit("_", 1)
-    if len(num) == 4:      # captura.py: 1 de cada 3 frames, 100 fotos ~ 10 s
+    if len(num) == 4:     
         return f"{base}_{int(num) // 100}"
-    return f"{base}_{int(num) // 300}"   # frame del video, 300 frames ~ 10 s
+    return f"{base}_{int(num) // 300}"  
 
 
 personas = sorted(d for d in os.listdir(CARPETAS[0]) if os.path.isdir(os.path.join(CARPETAS[0], d)))
@@ -87,8 +85,6 @@ grupos = np.array(grupos)
 nClasses = len(personas)
 print("Clases:", dict(enumerate(personas)), "| imágenes:", len(X))
 
-# 80/20 entrenamiento/prueba y luego 80/20 entrenamiento/validación. Uso un
-# pliegue de 5 por grupos, así cada persona conserva su proporción.
 sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=a.seed)
 tr, te = next(sgkf.split(X, y, grupos))
 train_X, test_X, train_Y, test_Y = X[tr], X[te], y[tr], y[te]
@@ -127,7 +123,6 @@ train = model.fit(train_X, train_label, batch_size=batch_size, epochs=epochs, ve
                   validation_data=(valid_X, valid_label))
 seg = time.time() - t0
 model.save(os.path.join(OUT, "modelo.keras"))
-# Dejo junto al modelo si usa prep, así el tiempo real lo sabe solo.
 with open(os.path.join(OUT, "config.json"), "w") as f:
     json.dump({"prep": a.prep, "clases": personas}, f, indent=2)
 
@@ -164,7 +159,6 @@ resumen = os.path.join(BASE, "resultados", "resumen.csv")
 COLUMNAS = ["experimento", "lr", "capas_conv", "epocas", "parametros", "val_acc",
             "test_acc", "test_loss", "macro_f1", "segundos", "prep"]
 if os.path.exists(resumen):
-    # Si el resumen es de antes de la columna prep, solo extiendo el encabezado.
     with open(resumen) as f:
         filas = list(csv.reader(f))
     if filas and filas[0] != COLUMNAS:

@@ -359,14 +359,13 @@ class Juego:
         arbol.fit(X_train, y_train)
         acc_arbol = arbol.score(X_test, y_test)
 
-        # reporte por acción en consola para ver qué clases sí aprende cada modelo
         for nombre, pred in (("Red neuronal", mlp.predict(scaler.transform(X_test))),
                              ("Árbol", arbol.predict(X_test))):
             print(f"\n=== {nombre} ===")
             print(classification_report(y_test, pred, zero_division=0))
             print("Matriz de confusión:\n", confusion_matrix(y_test, pred, labels=list(range(9))))
 
-        # frames seguidos son casi iguales, así que también pruebo con el último 20 % sin mezclar
+        
         k = int(len(y) * 0.8)
         sc_b = StandardScaler().fit(X[:k])
         mlp_b = MLPClassifier(hidden_layer_sizes=CAPAS_RED, alpha=ALPHA, max_iter=500, random_state=42)
@@ -383,7 +382,6 @@ class Juego:
     def decision_auto(self) -> Tuple[int, int]:
         if not self.modelo_entrenado:
             return 0, 0
-        # armo las entradas igual que al entrenar, mismo orden de columnas
         s = self.construir_sample(0, 0)
         X = np.array([[getattr(s, c) for c in self.cols]])
         scaler, modelo = self.modelos[self.modelo_auto]
